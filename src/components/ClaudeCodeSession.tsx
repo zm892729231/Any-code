@@ -182,6 +182,7 @@ const ClaudeCodeSessionInner: React.FC<ClaudeCodeSessionProps> = ({
   const [claudeSettings, setClaudeSettings] = useState<{ 
     showSystemInitialization?: boolean;
     hideWarmupMessages?: boolean;
+    enableCompletionNotification?: boolean;
   }>({});
 
   // ✅ Refactored: Use custom Hook for session cost calculation
@@ -436,6 +437,7 @@ const ClaudeCodeSessionInner: React.FC<ClaudeCodeSessionProps> = ({
     codexModel: executionEngineConfig.codexModel,  // 🆕 Codex integration
     geminiModel: executionEngineConfig.geminiModel,           // 🆕 Gemini integration
     geminiApprovalMode: executionEngineConfig.geminiApprovalMode, // 🆕 Gemini integration
+    enableCompletionNotification: claudeSettings?.enableCompletionNotification,
     hasActiveSessionRef,
     unlistenRefs,
     isMountedRef,
@@ -579,20 +581,46 @@ const ClaudeCodeSessionInner: React.FC<ClaudeCodeSessionProps> = ({
 
   // Load Claude settings once for all StreamMessage components
   useEffect(() => {
+    let disposed = false;
+
     const loadSettings = async () => {
       try {
         const settings = await api.getClaudeSettings();
-        setClaudeSettings(settings);
+        if (!disposed) {
+          setClaudeSettings(settings);
+        }
       } catch (error) {
         console.error("Failed to load Claude settings:", error);
-        setClaudeSettings({ 
-          showSystemInitialization: true,
-          hideWarmupMessages: true // Default: hide warmup messages for better UX
-        }); // Default fallback
+        if (!disposed) {
+          setClaudeSettings({ 
+            showSystemInitialization: true,
+            hideWarmupMessages: true, // Default: hide warmup messages for better UX
+            enableCompletionNotification: false,
+          }); // Default fallback
+        }
       }
     };
 
+    const handleSettingsUpdated = (event: Event) => {
+      const customEvent = event as CustomEvent<Record<string, unknown> | undefined>;
+      if (customEvent.detail && typeof customEvent.detail === 'object') {
+        setClaudeSettings(prev => ({
+          ...prev,
+          ...customEvent.detail,
+        }));
+        return;
+      }
+
+      loadSettings();
+    };
+
     loadSettings();
+    window.addEventListener('claude-settings-updated', handleSettingsUpdated as EventListener);
+
+    return () => {
+      disposed = true;
+      window.removeEventListener('claude-settings-updated', handleSettingsUpdated as EventListener);
+    };
   }, []);
 
   // Report streaming state changes

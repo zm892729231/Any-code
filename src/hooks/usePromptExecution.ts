@@ -13,6 +13,7 @@
  */
 
 import { useCallback, useRef, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import { api, type Session } from '@/lib/api';
 import { translationMiddleware, isSlashCommand, type TranslationResult } from '@/lib/translationMiddleware';
@@ -23,6 +24,7 @@ import { CodexEventConverter, extractCodexRateLimitsFromEvent } from '@/lib/code
 import { sanitizeCodexModelId } from '@/lib/codexModelSupport';
 import type { CodexExecutionMode, CodexRateLimits } from '@/types/codex';
 import { cacheCodexModelFromStream, cacheModelFromInitMessage } from '@/lib/modelNameParser';
+import { supportsCompletionNotification } from '@/lib/utils';
 
 // ============================================================================
 // Global Type Declarations
@@ -78,6 +80,7 @@ interface UsePromptExecutionConfig {
   codexModel?: string;                  // Codex 模型 (e.g., 'gpt-5.2')
   geminiModel?: string;                 // Gemini 模型 (e.g., 'gemini-3-flash')
   geminiApprovalMode?: 'auto_edit' | 'yolo' | 'default'; // Gemini 审批模式
+  enableCompletionNotification?: boolean;
 
   // Refs
   hasActiveSessionRef: React.MutableRefObject<boolean>;
@@ -121,6 +124,7 @@ const normalizeClaudeGlobalPayload = <T,>(payload: ClaudeGlobalEventPayload<T>) 
 // ============================================================================
 
 export function usePromptExecution(config: UsePromptExecutionConfig): UsePromptExecutionReturn {
+  const { t } = useTranslation();
   const {
     projectPath,
     isLoading,
@@ -135,6 +139,7 @@ export function usePromptExecution(config: UsePromptExecutionConfig): UsePromptE
     codexModel,                  // 🆕 Codex 模型
     geminiModel,                 // 🆕 Gemini 模型
     geminiApprovalMode,          // 🆕 Gemini 审批模式
+    enableCompletionNotification = false,
     hasActiveSessionRef,
     unlistenRefs,
     isMountedRef,
@@ -233,6 +238,105 @@ export function usePromptExecution(config: UsePromptExecutionConfig): UsePromptE
       console.warn('[usePromptExecution] Failed to refresh Codex rate limits:', err);
     }
   }, [effectiveSession?.id, extractedSessionInfo?.sessionId, setCodexRateLimits, updateCodexRateLimits]);
+
+  /**
+   * 获取引擎展示名称
+   */
+  const getEngineDisplayName = useCallback((engine: 'claude' | 'codex' | 'gemini') => {
+    switch (engine) {
+      case 'codex':
+        return 'Codex';
+      case 'gemini':
+        return 'Gemini';
+      case 'claude':
+      default:
+        return 'Claude';
+    }
+  }, []);
+
+  /**
+   * 获取项目显示名称
+   */
+  const getProjectDisplayName = useCallback((path: string) => {
+    const normalizedPath = path.replace(/[\\/]+$/, '');
+    const pathSegments = normalizedPath.split(/[\\/]/).filter(Boolean);
+    return pathSegments[pathSegments.length - 1] || path;
+  }, []);
+
+  /**
+   * 当前窗口是否处于后台
+   */
+  const isWindowInBackground = useCallback(() => {
+    if (typeof document === 'undefined') {
+      return true;
+    }
+
+    const isHidden = document.visibilityState === 'hidden';
+    const hasFocus = typeof document.hasFocus === 'function' ? document.hasFocus() : true;
+
+    return isHidden || !hasFocus;
+  }, []);
+
+  /**
+   * 是否应发送完成通知
+   */
+  const shouldSendCompletionNotification = useCallback(() => {
+    if (!enableCompletionNotification || !supportsCompletionNotification()) {
+      return false;
+    }
+
+    if (typeof window === 'undefined') {
+      return false;
+    }
+
+    if (typeof window.Notification === 'undefined') {
+      return false;
+    }
+
+    return isWindowInBackground();
+  }, [enableCompletionNotification, isWindowInBackground]);
+
+  /**
+   * 发送完成通知
+   */
+  const sendCompletionNotification = useCallback(async () => {
+    if (!shouldSendCompletionNotification()) {
+      return;
+    }
+
+    try {
+      let permissionGranted = window.Notification.permission === 'granted';
+
+      if (!permissionGranted && window.Notification.permission === 'default') {
+        const permission = await window.Notification.requestPermission();
+        permissionGranted = permission === 'granted';
+      }
+
+      if (!permissionGranted) {
+        return;
+      }
+
+      const engineName = getEngineDisplayName(executionEngine);
+      const projectName = getProjectDisplayName(projectPath);
+      const body = projectName
+        ? t('notifications.completionBodyWithProject', { engine: engineName, project: projectName })
+        : t('notifications.completionBody', { engine: engineName });
+
+      new window.Notification(t('notifications.completionTitle'), {
+        body,
+        tag: `completion-${executionEngine}-${projectName || 'session'}`,
+      });
+    } catch (error) {
+      console.warn('[usePromptExecution] Failed to send completion notification:', error);
+    }
+  }, [
+    executionEngine,
+    getEngineDisplayName,
+    getProjectDisplayName,
+    projectPath,
+    shouldSendCompletionNotification,
+    t,
+  ]);
 
   // ============================================================================
   // Main Prompt Execution Function
@@ -469,7 +573,12 @@ export function usePromptExecution(config: UsePromptExecutionConfig): UsePromptE
           };
 
           // Helper function to process Codex completion
+          let codexCompletionHandled = false;
           const processCodexComplete = async () => {
+            if (codexCompletionHandled) {
+              return;
+            }
+            codexCompletionHandled = true;
             setIsLoading(false);
             hasActiveSessionRef.current = false;
             isListeningRef.current = false;
@@ -503,8 +612,13 @@ export function usePromptExecution(config: UsePromptExecutionConfig): UsePromptE
 
             await refreshCodexRateLimitsFromHistory();
 
+            const hasQueuedPrompts = queuedPromptsRef.current.length > 0;
+            if (!hasQueuedPrompts) {
+              await sendCompletionNotification();
+            }
+
             // Process queued prompts
-            if (queuedPromptsRef.current.length > 0) {
+            if (hasQueuedPrompts) {
               const [nextPrompt, ...remainingPrompts] = queuedPromptsRef.current;
               setQueuedPrompts(remainingPrompts);
 
@@ -896,7 +1010,12 @@ export function usePromptExecution(config: UsePromptExecutionConfig): UsePromptE
           };
 
           // Helper function to process Gemini completion
+          let geminiCompletionHandled = false;
           const processGeminiComplete = async () => {
+            if (geminiCompletionHandled) {
+              return;
+            }
+            geminiCompletionHandled = true;
             setIsLoading(false);
             hasActiveSessionRef.current = false;
             isListeningRef.current = false;
@@ -931,8 +1050,13 @@ export function usePromptExecution(config: UsePromptExecutionConfig): UsePromptE
             // Clear pending session
             delete window.__geminiPendingSession;
 
+            const hasQueuedPrompts = queuedPromptsRef.current.length > 0;
+            if (!hasQueuedPrompts) {
+              await sendCompletionNotification();
+            }
+
             // Process queued prompts
-            if (queuedPromptsRef.current.length > 0) {
+            if (hasQueuedPrompts) {
               const [nextPrompt, ...remainingPrompts] = queuedPromptsRef.current;
               setQueuedPrompts(remainingPrompts);
 
@@ -1205,7 +1329,12 @@ export function usePromptExecution(config: UsePromptExecutionConfig): UsePromptE
         // ====================================================================
         // Helper: Process Completion
         // ====================================================================
+        let claudeCompletionHandled = false;
         const processComplete = async () => {
+          if (claudeCompletionHandled) {
+            return;
+          }
+          claudeCompletionHandled = true;
           
 
           // 🔧 FIX: Wait for pending prompt recording to complete (race condition fix)
@@ -1249,8 +1378,12 @@ export function usePromptExecution(config: UsePromptExecutionConfig): UsePromptE
 
           // Reset currentSessionId to allow detection of new session_id
           currentSessionId = null;
+          const hasQueuedPrompts = queuedPromptsRef.current.length > 0;
+          if (!hasQueuedPrompts) {
+            await sendCompletionNotification();
+          }
           // Process queued prompts after completion
-          if (queuedPromptsRef.current.length > 0) {
+          if (hasQueuedPrompts) {
             const [nextPrompt, ...remainingPrompts] = queuedPromptsRef.current;
             setQueuedPrompts(remainingPrompts);
 
@@ -1696,6 +1829,7 @@ export function usePromptExecution(config: UsePromptExecutionConfig): UsePromptE
     codexModel,       // 🆕 Codex integration
     geminiModel,      // 🆕 Gemini integration
     geminiApprovalMode, // 🆕 Gemini integration
+    enableCompletionNotification,
     hasActiveSessionRef,
     unlistenRefs,
     isMountedRef,
@@ -1712,6 +1846,7 @@ export function usePromptExecution(config: UsePromptExecutionConfig): UsePromptE
     setIsFirstPrompt,
     processMessageWithTranslation,
     refreshCodexRateLimitsFromHistory,
+    sendCompletionNotification,
     updateCodexRateLimits
   ]);
 

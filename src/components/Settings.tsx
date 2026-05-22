@@ -247,6 +247,10 @@ export const Settings: React.FC<SettingsProps> = ({
         setUserHooksChanged(false);
       }
 
+      window.dispatchEvent(new CustomEvent('claude-settings-updated', {
+        detail: updatedSettings,
+      }));
+
       setToast({ message: t('messages.saved'), type: "success" });
     } catch (err) {
       console.error("Failed to save settings:", err);

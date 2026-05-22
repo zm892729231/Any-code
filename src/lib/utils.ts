@@ -18,6 +18,55 @@ export function cn(...inputs: ClassValue[]) {
 }
 
 /**
+ * 桌面平台类型
+ */
+export type DesktopPlatform = "windows" | "macos" | "linux" | "unknown";
+
+/**
+ * 获取当前桌面平台
+ */
+export function getDesktopPlatform(): DesktopPlatform {
+  if (typeof navigator === "undefined") {
+    return "unknown";
+  }
+
+  const userAgentData = (navigator as Navigator & {
+    userAgentData?: { platform?: string };
+  }).userAgentData;
+
+  const platformText = [
+    userAgentData?.platform,
+    navigator.platform,
+    navigator.userAgent,
+  ]
+    .filter((value): value is string => typeof value === "string" && value.length > 0)
+    .join(" ")
+    .toLowerCase();
+
+  if (platformText.includes("mac")) {
+    return "macos";
+  }
+
+  if (platformText.includes("win")) {
+    return "windows";
+  }
+
+  if (platformText.includes("linux")) {
+    return "linux";
+  }
+
+  return "unknown";
+}
+
+/**
+ * 是否支持完成后的桌面提醒
+ */
+export function supportsCompletionNotification(): boolean {
+  const platform = getDesktopPlatform();
+  return platform === "windows" || platform === "macos";
+}
+
+/**
  * Usage data interface that supports both API formats
  *
  * @deprecated Use StandardizedTokenUsage from tokenExtractor.ts instead

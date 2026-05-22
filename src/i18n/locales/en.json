@@ -588,6 +588,9 @@
     "verboseOutputDescription": "Show full bash and command output",
     "promptSuggestion": "Prompt Suggestions",
     "promptSuggestionDescription": "Auto-generate input suggestions based on conversation context, press Tab to accept",
+    "completionNotification": "Completion Notification",
+    "completionNotificationDescription": "Show a desktop notification when a session finishes while the window is in the background (Windows/macOS only)",
+    "notificationPermissionDenied": "Desktop notification permission was not granted. You can enable it later in the system settings.",
     "disablePromptAutoCommit": "Disable Auto Commit After Prompt",
     "disablePromptAutoCommitDescription": "Stop creating a Git commit after each conversation turn; conversation history stays, but per-turn code rewind may be unavailable or limited",
     "disableRewindGitOps": "Disable Git Operations in Rewind",
@@ -693,6 +696,11 @@
     "executionResult": "Execution Result",
     "expandAll": "Expand All",
     "collapseContent": "Collapse Content"
+  },
+  "notifications": {
+    "completionTitle": "Task completed",
+    "completionBody": "{{engine}} session has finished",
+    "completionBodyWithProject": "{{engine}} session for {{project}} has finished"
   },
   "session": {
     "userCancelled": "User cancelled session",
