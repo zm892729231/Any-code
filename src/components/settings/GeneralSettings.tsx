@@ -256,7 +256,7 @@ export const GeneralSettings: React.FC<GeneralSettingsProps> = ({
   };
 
   /**
-   * 请求系统通知权限
+   * 处理完成提醒开关
    */
   const handleCompletionNotificationToggle = async (checked: boolean) => {
     updateSetting("enableCompletionNotification", checked);
@@ -275,7 +275,7 @@ export const GeneralSettings: React.FC<GeneralSettingsProps> = ({
   };
 
   /**
-   * ??????????????
+   * 处理“需要我处理时提醒”开关
    */
   const handleAttentionNotificationToggle = async (checked: boolean) => {
     updateSetting("enableAttentionNotification", checked);
