@@ -590,6 +590,8 @@
     "promptSuggestionDescription": "基于对话上下文自动生成输入建议，按 Tab 接受",
     "completionNotification": "完成后消息提醒",
     "completionNotificationDescription": "当会话在后台完成时发送桌面通知（仅 Windows / macOS 可用）",
+    "attentionNotification": "????????",
+    "attentionNotificationDescription": "? AI ?????????????????????? Windows / macOS ???",
     "notificationPermissionDenied": "未获得桌面通知权限，可稍后到系统设置中开启。",
     "disablePromptAutoCommit": "关闭每轮自动提交",
     "disablePromptAutoCommitDescription": "每次对话结束后不再自动创建 Git 提交；会话记录仍会保留，但按轮回退代码将不可用或受限",

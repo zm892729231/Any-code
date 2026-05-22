@@ -67,6 +67,86 @@ export function supportsCompletionNotification(): boolean {
 }
 
 /**
+ * 是否可使用桌面通知 API
+ */
+export function isDesktopNotificationApiAvailable(): boolean {
+  return typeof window !== "undefined" && typeof window.Notification !== "undefined";
+}
+
+/**
+ * 当前窗口是否处于后台
+ */
+export function isWindowInBackground(): boolean {
+  if (typeof document === "undefined") {
+    return true;
+  }
+
+  const isHidden = document.visibilityState === "hidden";
+  const hasFocus = typeof document.hasFocus === "function" ? document.hasFocus() : true;
+
+  return isHidden || !hasFocus;
+}
+
+/**
+ * 请求桌面通知权限
+ */
+export async function requestDesktopNotificationPermission(): Promise<boolean> {
+  if (!isDesktopNotificationApiAvailable()) {
+    return false;
+  }
+
+  if (window.Notification.permission === "granted") {
+    return true;
+  }
+
+  if (window.Notification.permission === "denied") {
+    return false;
+  }
+
+  try {
+    const permission = await window.Notification.requestPermission();
+    return permission === "granted";
+  } catch (error) {
+    console.warn("[utils] Failed to request desktop notification permission:", error);
+    return false;
+  }
+}
+
+/**
+ * 发送桌面通知
+ */
+export async function sendDesktopNotification(options: {
+  title: string;
+  body?: string;
+  tag?: string;
+  onlyWhenInBackground?: boolean;
+}): Promise<boolean> {
+  if (!supportsCompletionNotification() || !isDesktopNotificationApiAvailable()) {
+    return false;
+  }
+
+  if (options.onlyWhenInBackground && !isWindowInBackground()) {
+    return false;
+  }
+
+  const permissionGranted = await requestDesktopNotificationPermission();
+  if (!permissionGranted) {
+    return false;
+  }
+
+  try {
+    new window.Notification(options.title, {
+      body: options.body,
+      tag: options.tag,
+    });
+    return true;
+  } catch (error) {
+    console.warn("[utils] Failed to send desktop notification:", error);
+    return false;
+  }
+}
+
+/**
  * Usage data interface that supports both API formats
  *
  * @deprecated Use StandardizedTokenUsage from tokenExtractor.ts instead

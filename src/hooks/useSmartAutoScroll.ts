@@ -26,8 +26,8 @@ interface SmartAutoScrollReturn {
   setShouldAutoScroll: (should: boolean) => void;
 }
 
-const RESUME_AUTO_SCROLL_THRESHOLD = 80;
-const STOP_AUTO_SCROLL_THRESHOLD = 140;
+const RESUME_AUTO_SCROLL_THRESHOLD = 32;
+const STOP_AUTO_SCROLL_THRESHOLD = 48;
 
 /**
  * 计算最后一条消息的内容哈希，用于检测内容变化
@@ -137,6 +137,38 @@ export function useSmartAutoScroll(config: SmartAutoScrollConfig): SmartAutoScro
       scrollElement.removeEventListener('scroll', handleScroll);
     };
   }, []);
+
+  useEffect(() => {
+    const scrollElement = parentRef.current;
+    if (!scrollElement) return;
+
+    const handleWheel = (event: WheelEvent) => {
+      if (event.deltaY >= 0) {
+        return;
+      }
+
+      if (!autoScrollEnabledRef.current && !shouldAutoScroll) {
+        return;
+      }
+
+      syncAutoScrollState(false);
+    };
+
+    const handleTouchStart = () => {
+      if (!autoScrollEnabledRef.current && !shouldAutoScroll) {
+        return;
+      }
+      syncAutoScrollState(false);
+    };
+
+    scrollElement.addEventListener('wheel', handleWheel, { passive: true });
+    scrollElement.addEventListener('touchstart', handleTouchStart, { passive: true });
+
+    return () => {
+      scrollElement.removeEventListener('wheel', handleWheel);
+      scrollElement.removeEventListener('touchstart', handleTouchStart);
+    };
+  }, [shouldAutoScroll]);
 
   useEffect(() => {
     return () => {

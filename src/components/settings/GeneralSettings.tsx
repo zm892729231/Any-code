@@ -6,7 +6,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Card } from "@/components/ui/card";
-import { cn, supportsCompletionNotification } from "@/lib/utils";
+import {
+  cn,
+  requestDesktopNotificationPermission,
+  supportsCompletionNotification
+} from "@/lib/utils";
 import { LanguageSelector } from "../LanguageSelector";
 import { useTheme } from "@/contexts/ThemeContext";
 import { useTranslation } from "@/hooks/useTranslation";
@@ -34,6 +38,7 @@ export const GeneralSettings: React.FC<GeneralSettingsProps> = ({
   const { t } = useTranslation();
   const { themeMode, setThemeMode } = useTheme();
   const supportsDesktopCompletionNotification = supportsCompletionNotification();
+  const enableAttentionNotification = settings?.enableAttentionNotification === true;
 
   // Custom Claude path state
   const [customClaudePath, setCustomClaudePath] = useState<string>("");
@@ -253,33 +258,27 @@ export const GeneralSettings: React.FC<GeneralSettingsProps> = ({
   /**
    * 请求系统通知权限
    */
-  const requestDesktopNotificationPermission = async (): Promise<boolean> => {
-    if (typeof window === "undefined" || typeof window.Notification === "undefined") {
-      return false;
+  const handleCompletionNotificationToggle = async (checked: boolean) => {
+    updateSetting("enableCompletionNotification", checked);
+
+    if (!checked || !supportsDesktopCompletionNotification) {
+      return;
     }
 
-    if (window.Notification.permission === "granted") {
-      return true;
-    }
-
-    if (window.Notification.permission === "denied") {
-      return false;
-    }
-
-    try {
-      const permission = await window.Notification.requestPermission();
-      return permission === "granted";
-    } catch (error) {
-      console.warn("[GeneralSettings] Failed to request notification permission:", error);
-      return false;
+    const permissionGranted = await requestDesktopNotificationPermission();
+    if (!permissionGranted) {
+      setToast({
+        message: t("generalSettings.notificationPermissionDenied"),
+        type: "error",
+      });
     }
   };
 
   /**
-   * 处理完成提醒开关
+   * ??????????????
    */
-  const handleCompletionNotificationToggle = async (checked: boolean) => {
-    updateSetting("enableCompletionNotification", checked);
+  const handleAttentionNotificationToggle = async (checked: boolean) => {
+    updateSetting("enableAttentionNotification", checked);
 
     if (!checked || !supportsDesktopCompletionNotification) {
       return;
@@ -412,19 +411,35 @@ export const GeneralSettings: React.FC<GeneralSettingsProps> = ({
           </div>
 
           {supportsDesktopCompletionNotification && (
-            <div className="flex items-center justify-between">
-              <div className="space-y-0.5 flex-1">
-                <Label htmlFor="completionNotification">{t('generalSettings.completionNotification')}</Label>
-                <p className="text-xs text-muted-foreground">
-                  {t('generalSettings.completionNotificationDescription')}
-                </p>
+            <>
+              <div className="flex items-center justify-between">
+                <div className="space-y-0.5 flex-1">
+                  <Label htmlFor="completionNotification">{t('generalSettings.completionNotification')}</Label>
+                  <p className="text-xs text-muted-foreground">
+                    {t('generalSettings.completionNotificationDescription')}
+                  </p>
+                </div>
+                <Switch
+                  id="completionNotification"
+                  checked={settings?.enableCompletionNotification === true}
+                  onCheckedChange={handleCompletionNotificationToggle}
+                />
               </div>
-              <Switch
-                id="completionNotification"
-                checked={settings?.enableCompletionNotification === true}
-                onCheckedChange={handleCompletionNotificationToggle}
-              />
-            </div>
+
+              <div className="flex items-center justify-between">
+                <div className="space-y-0.5 flex-1">
+                  <Label htmlFor="attentionNotification">{t('generalSettings.attentionNotification')}</Label>
+                  <p className="text-xs text-muted-foreground">
+                    {t('generalSettings.attentionNotificationDescription')}
+                  </p>
+                </div>
+                <Switch
+                  id="attentionNotification"
+                  checked={enableAttentionNotification}
+                  onCheckedChange={handleAttentionNotificationToggle}
+                />
+              </div>
+            </>
           )}
 
           {/* Disable Rewind Git Operations */}

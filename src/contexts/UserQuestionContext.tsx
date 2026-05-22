@@ -19,8 +19,10 @@ import {
   useState,
   useCallback,
   useRef,
+  useEffect,
   type ReactNode,
 } from "react";
+import { sendDesktopNotification } from "@/lib/utils";
 
 /**
  * 问题选项接口
@@ -58,25 +60,27 @@ export interface PendingQuestion {
 export type UserAnswers = Record<string, string | string[]>;
 
 interface UserQuestionContextValue {
-  /** 待回答的问题 */
+  /** ?????? */
   pendingQuestion: PendingQuestion | null;
-  /** 是否显示问答对话框 */
+  /** ????????? */
   showQuestionDialog: boolean;
 
-  /** 触发问答对话框（当检测到 AskUserQuestion 工具调用时） */
+  /** ???????????? AskUserQuestion ?????? */
   triggerQuestionDialog: (questions: Question[]) => void;
-  /** 提交答案 - 格式化并发送给 Claude */
+  /** ???? - ??????? Claude */
   submitAnswers: (answers: UserAnswers) => void;
-  /** 关闭问答对话框 */
+  /** ??????? */
   closeQuestionDialog: () => void;
 
-  /** 检查问题是否已回答 */
+  /** ????????? */
   isQuestionAnswered: (questionId: string) => boolean;
-  /** 已回答的问题 ID 集合 */
+  /** ?????? ID ?? */
   answeredQuestionIds: Set<string>;
 
-  /** 设置发送消息的回调（由 ClaudeCodeSession 设置） */
+  /** ??????????? ClaudeCodeSession ??? */
   setSendMessageCallback: (callback: ((message: string) => void) | null) => void;
+  enableAttentionNotification: boolean;
+  setEnableAttentionNotification: (enabled: boolean) => void;
 }
 
 const UserQuestionContext = createContext<UserQuestionContextValue | undefined>(
@@ -85,6 +89,7 @@ const UserQuestionContext = createContext<UserQuestionContextValue | undefined>(
 
 interface UserQuestionProviderProps {
   children: ReactNode;
+  enableAttentionNotification?: boolean;
 }
 
 /**
@@ -130,65 +135,83 @@ function saveAnsweredQuestionIds(key: string, ids: Set<string>): void {
 /**
  * UserQuestion Context Provider
  */
-export function UserQuestionProvider({ children }: UserQuestionProviderProps) {
+export function UserQuestionProvider({
+  children,
+  enableAttentionNotification = false,
+}: UserQuestionProviderProps) {
   const [pendingQuestion, setPendingQuestion] = useState<PendingQuestion | null>(null);
   const [showQuestionDialog, setShowQuestionDialog] = useState(false);
   const [answeredQuestionIds, setAnsweredQuestionIds] = useState<Set<string>>(() =>
     loadAnsweredQuestionIds('answered_question_ids')
   );
+  const [attentionNotificationEnabled, setAttentionNotificationEnabled] = useState(enableAttentionNotification);
 
-  // 发送消息的回调引用
+  // ?????????
   const sendMessageCallbackRef = useRef<((message: string) => void) | null>(null);
 
-  // 检查问题是否已回答
+  useEffect(() => {
+    setAttentionNotificationEnabled(enableAttentionNotification);
+  }, [enableAttentionNotification]);
+
+  // ?????????
   const isQuestionAnswered = useCallback((questionId: string): boolean => {
     return answeredQuestionIds.has(questionId);
   }, [answeredQuestionIds]);
 
-  // 触发问答对话框
+  // ???????
   const triggerQuestionDialog = useCallback((questions: Question[]) => {
     const questionId = generateQuestionId(questions);
 
-    // 如果已回答，不再弹窗
+    // ???????????
     if (answeredQuestionIds.has(questionId)) {
       return;
     }
+
     setPendingQuestion({
       questions,
       questionId,
       timestamp: Date.now(),
     });
     setShowQuestionDialog(true);
-  }, [answeredQuestionIds]);
 
-  // 设置发送消息回调
+    if (attentionNotificationEnabled) {
+      void sendDesktopNotification({
+        title: '?????',
+        body: 'AI ???????????????',
+        tag: 'attention-user-question',
+        onlyWhenInBackground: true,
+      });
+    }
+  }, [answeredQuestionIds, attentionNotificationEnabled]);
+
+  // ????????
   const setSendMessageCallback = useCallback((callback: ((message: string) => void) | null) => {
     sendMessageCallbackRef.current = callback;
   }, []);
 
-  // 格式化答案为自然语言
+  // ??????????
   const formatAnswersAsMessage = useCallback((answers: UserAnswers, questions: Question[]): string => {
-    const lines: string[] = ["我的回答："];
+    const lines: string[] = ['?????'];
 
     questions.forEach((q) => {
       const key = q.header || q.question;
       const answer = answers[key];
 
       if (answer) {
-        const answerText = Array.isArray(answer) ? answer.join("、") : answer;
-        lines.push(`- ${q.header || "问题"}: ${answerText}`);
+        const answerText = Array.isArray(answer) ? answer.join('?') : answer;
+        lines.push(`- ${q.header || '??'}: ${answerText}`);
       }
     });
 
-    return lines.join("\n");
+    return lines.join('\n');
   }, []);
 
-  // 提交答案 - 格式化并发送给 Claude
+  // ???? - ??????? Claude
   const submitAnswers = useCallback((answers: UserAnswers) => {
     if (!pendingQuestion) return;
 
     const { questionId, questions } = pendingQuestion;
-    // 标记为已回答
+    // ??????
     setAnsweredQuestionIds(prev => {
       const newSet = new Set(prev);
       newSet.add(questionId);
@@ -196,24 +219,24 @@ export function UserQuestionProvider({ children }: UserQuestionProviderProps) {
       return newSet;
     });
 
-    // 关闭对话框
+    // ?????
     setPendingQuestion(null);
     setShowQuestionDialog(false);
 
-    // 格式化答案并自动发送给 Claude
+    // ??????????? Claude
     if (sendMessageCallbackRef.current) {
       const message = formatAnswersAsMessage(answers, questions);
-      // 延迟发送，确保状态已更新
+      // ????????????
       setTimeout(() => {
         sendMessageCallbackRef.current?.(message);
       }, 100);
     }
   }, [pendingQuestion, formatAnswersAsMessage]);
 
-  // 关闭问答对话框（不提交答案）
+  // ??????????????
   const closeQuestionDialog = useCallback(() => {
     setShowQuestionDialog(false);
-    // 注意：不标记为已回答，用户可以稍后再次触发
+    // ?????????????????????
   }, []);
 
   const value: UserQuestionContextValue = {
@@ -225,6 +248,8 @@ export function UserQuestionProvider({ children }: UserQuestionProviderProps) {
     isQuestionAnswered,
     answeredQuestionIds,
     setSendMessageCallback,
+    enableAttentionNotification: attentionNotificationEnabled,
+    setEnableAttentionNotification: setAttentionNotificationEnabled,
   };
 
   return (

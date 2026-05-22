@@ -138,6 +138,7 @@ const ClaudeCodeSessionInner: React.FC<ClaudeCodeSessionProps> = ({
     rejectPlan,
     closeApprovalDialog,
     setSendPromptCallback,
+    setEnableAttentionNotification: setPlanAttentionNotification,
   } = usePlanMode();
 
   // 🆕 UserQuestion Context - 用户问答交互
@@ -147,6 +148,7 @@ const ClaudeCodeSessionInner: React.FC<ClaudeCodeSessionProps> = ({
     submitAnswers,
     closeQuestionDialog,
     setSendMessageCallback,
+    setEnableAttentionNotification: setQuestionAttentionNotification,
   } = useUserQuestion();
 
   // 🆕 Execution Engine Config (Codex integration)
@@ -183,6 +185,7 @@ const ClaudeCodeSessionInner: React.FC<ClaudeCodeSessionProps> = ({
     showSystemInitialization?: boolean;
     hideWarmupMessages?: boolean;
     enableCompletionNotification?: boolean;
+    enableAttentionNotification?: boolean;
   }>({});
 
   // ✅ Refactored: Use custom Hook for session cost calculation
@@ -201,6 +204,16 @@ const ClaudeCodeSessionInner: React.FC<ClaudeCodeSessionProps> = ({
       };
     });
   }, [claudeSettings?.hideWarmupMessages, setFilterConfig]);
+
+  useEffect(() => {
+    const enabled = claudeSettings?.enableAttentionNotification === true;
+    setPlanAttentionNotification(enabled);
+    setQuestionAttentionNotification(enabled);
+  }, [
+    claudeSettings?.enableAttentionNotification,
+    setPlanAttentionNotification,
+    setQuestionAttentionNotification,
+  ]);
 
   // 🆕 Notify parent when execution engine changes (for tab icon update)
   useEffect(() => {
@@ -596,6 +609,7 @@ const ClaudeCodeSessionInner: React.FC<ClaudeCodeSessionProps> = ({
             showSystemInitialization: true,
             hideWarmupMessages: true, // Default: hide warmup messages for better UX
             enableCompletionNotification: false,
+            enableAttentionNotification: false,
           }); // Default fallback
         }
       }
@@ -1319,6 +1333,44 @@ const ClaudeCodeSessionInner: React.FC<ClaudeCodeSessionProps> = ({
 };
 
 export const ClaudeCodeSession: React.FC<ClaudeCodeSessionProps> = (props) => {
+  const [attentionNotificationEnabled, setAttentionNotificationEnabled] = useState(false);
+
+  useEffect(() => {
+    let disposed = false;
+
+    const loadAttentionNotificationSetting = async () => {
+      try {
+        const settings = await api.getClaudeSettings();
+        if (!disposed) {
+          setAttentionNotificationEnabled(settings?.enableAttentionNotification === true);
+        }
+      } catch (error) {
+        if (!disposed) {
+          console.error("[ClaudeCodeSession] Failed to load attention notification setting:", error);
+          setAttentionNotificationEnabled(false);
+        }
+      }
+    };
+
+    const handleSettingsUpdated = (event: Event) => {
+      const customEvent = event as CustomEvent<Record<string, unknown> | undefined>;
+      if (customEvent.detail && typeof customEvent.detail === "object") {
+        setAttentionNotificationEnabled(customEvent.detail.enableAttentionNotification === true);
+        return;
+      }
+
+      loadAttentionNotificationSetting();
+    };
+
+    loadAttentionNotificationSetting();
+    window.addEventListener("claude-settings-updated", handleSettingsUpdated as EventListener);
+
+    return () => {
+      disposed = true;
+      window.removeEventListener("claude-settings-updated", handleSettingsUpdated as EventListener);
+    };
+  }, []);
+
   const planModeStorageKey = useMemo(() => {
     if (props.planModeStorageKey) return props.planModeStorageKey;
     if (props.session?.id) return `plan-mode:session:${props.session.id}`;
@@ -1330,8 +1382,11 @@ export const ClaudeCodeSession: React.FC<ClaudeCodeSessionProps> = (props) => {
 
   return (
     <MessagesProvider initialFilterConfig={{ hideWarmupMessages: true }}>
-      <PlanModeProvider storageKey={planModeStorageKey}>
-        <UserQuestionProvider>
+      <PlanModeProvider
+        storageKey={planModeStorageKey}
+        enableAttentionNotification={attentionNotificationEnabled}
+      >
+        <UserQuestionProvider enableAttentionNotification={attentionNotificationEnabled}>
           <ClaudeCodeSessionInner {...props} />
         </UserQuestionProvider>
       </PlanModeProvider>

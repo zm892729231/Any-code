@@ -12,6 +12,7 @@ import {
   useRef,
   type ReactNode,
 } from "react";
+import { sendDesktopNotification } from "@/lib/utils";
 
 export interface PendingPlanApproval {
   plan: string;
@@ -37,6 +38,8 @@ interface PlanModeContextValue {
   approvedPlanIds: Set<string>;
   rejectedPlanIds: Set<string>;
   setSendPromptCallback: (callback: ((prompt: string) => void) | null) => void;
+  enableAttentionNotification: boolean;
+  setEnableAttentionNotification: (enabled: boolean) => void;
 }
 
 const PlanModeContext = createContext<PlanModeContextValue | undefined>(undefined);
@@ -46,6 +49,7 @@ interface PlanModeProviderProps {
   initialPlanMode?: boolean;
   storageKey?: string;
   onPlanModeChange?: (isPlanMode: boolean) => void;
+  enableAttentionNotification?: boolean;
 }
 
 function generatePlanId(plan: string): string {
@@ -107,6 +111,7 @@ export function PlanModeProvider({
   initialPlanMode = false,
   storageKey,
   onPlanModeChange,
+  enableAttentionNotification = false,
 }: PlanModeProviderProps) {
   const [isPlanMode, setIsPlanModeInternal] = useState(() => loadPlanMode(storageKey, initialPlanMode));
   const [pendingApproval, setPendingApproval] = useState<PendingPlanApproval | null>(null);
@@ -116,6 +121,7 @@ export function PlanModeProvider({
 
   const sendPromptCallbackRef = useRef<((prompt: string) => void) | null>(null);
   const storageKeyRef = useRef<string | undefined>(storageKey);
+  const [attentionNotificationEnabled, setAttentionNotificationEnabled] = useState(enableAttentionNotification);
 
   useEffect(() => {
     if (storageKeyRef.current === storageKey) {
@@ -131,6 +137,10 @@ export function PlanModeProvider({
   useEffect(() => {
     savePlanMode(storageKeyRef.current, isPlanMode);
   }, [isPlanMode]);
+
+  useEffect(() => {
+    setAttentionNotificationEnabled(enableAttentionNotification);
+  }, [enableAttentionNotification]);
 
   const setIsPlanMode = useCallback((value: boolean) => {
     setIsPlanModeInternal(value);
@@ -170,7 +180,16 @@ export function PlanModeProvider({
       timestamp: Date.now(),
     });
     setShowApprovalDialog(true);
-  }, [approvedPlanIds, rejectedPlanIds]);
+
+    if (attentionNotificationEnabled) {
+      void sendDesktopNotification({
+        title: "需要你处理",
+        body: "AI 已生成执行计划，等待你审批。",
+        tag: "attention-plan-approval",
+        onlyWhenInBackground: true,
+      });
+    }
+  }, [approvedPlanIds, attentionNotificationEnabled, rejectedPlanIds]);
 
   const setSendPromptCallback = useCallback((callback: ((prompt: string) => void) | null) => {
     sendPromptCallbackRef.current = callback;
@@ -235,6 +254,8 @@ export function PlanModeProvider({
     approvedPlanIds,
     rejectedPlanIds,
     setSendPromptCallback,
+    enableAttentionNotification: attentionNotificationEnabled,
+    setEnableAttentionNotification: setAttentionNotificationEnabled,
   };
 
   return (
