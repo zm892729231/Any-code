@@ -58,6 +58,10 @@ function getEngineType(message: ClaudeStreamMessage): string {
 
 export function aggregateSessionCost(messages: ClaudeStreamMessage[]): SessionCostAggregation {
   const eventMap = new Map<string, MutableBillingEvent>();
+  const hasCodexTokenCount = messages.some((message) => {
+    return getEngineType(message) === 'codex'
+      && (message as any)?.codexMetadata?.codexItemType === 'token_count';
+  });
 
   messages.forEach((message, index) => {
     const engine = getEngineType(message);
@@ -78,6 +82,15 @@ export function aggregateSessionCost(messages: ClaudeStreamMessage[]): SessionCo
 
       // 跳过 thread_token_usage_updated（累计值，不应累加到费用统计）
       if (codexItemType === 'thread_token_usage_updated') {
+        return;
+      }
+
+      // 当存在 token_count 事件时，优先使用它作为 Codex 的唯一计费来源。
+      // 原因：
+      // 1. 实时流里 turn.completed 和 token_count 往往会同时出现；
+      // 2. 两者都代表同一轮的 usage，若同时累加会导致底部会话统计翻倍；
+      // 3. 历史会话通常只持久化 token_count，因此统一以 token_count 为准最稳定。
+      if (hasCodexTokenCount && codexItemType !== 'token_count') {
         return;
       }
     }
@@ -244,7 +257,6 @@ function getModelName(message: ClaudeStreamMessage, engine?: string): string {
   if (engine === 'gemini') return GEMINI_MODEL_FALLBACK;
   return MODEL_FALLBACK;
 }
-
 
 
 

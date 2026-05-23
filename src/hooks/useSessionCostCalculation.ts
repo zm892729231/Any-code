@@ -1,8 +1,11 @@
 /**
  * 会话成本计算 Hook
  *
- * 优化：支持多模型定价，符合官方 Claude Code 规范
- * 参考：https://docs.claude.com/en/docs/claude-code/costs
+ * 说明：
+ * 1. 统计的是会话总量，不是当前上下文快照；
+ * 2. Codex 在实时流里可能同时出现 turn.completed 与 token_count，
+ *    去重逻辑在 aggregateSessionCost 中处理；
+ * 3. 这里额外优化 Codex 场景，只在 usage 指纹变化时重算，避免高频 O(n) 聚合。
  */
 
 import { useMemo, useRef } from 'react';
@@ -23,18 +26,15 @@ export interface SessionCostStats {
   cacheReadTokens: number;
   /** Cache 写入 tokens */
   cacheWriteTokens: number;
-  /** 会话时长（秒） - wall time */
+  /** 会话时长（秒） */
   durationSeconds: number;
-  /** API 执行时长（秒） - 累计所有 API 调用时间 */
+  /** API 执行时长（秒，估算） */
   apiDurationSeconds: number;
 }
 
 interface SessionCostResult {
-  /** 成本统计 */
   stats: SessionCostStats;
-  /** 格式化成本字符串 */
   formatCost: (amount: number) => string;
-  /** 格式化时长字符串 */
   formatDuration: (seconds: number) => string;
 }
 
@@ -49,18 +49,10 @@ const EMPTY_STATS: SessionCostStats = {
   apiDurationSeconds: 0,
 };
 
-/**
- * 计算会话的 Token 成本和统计
- *
- * @param messages - 会话消息列表
- * @param engine - 执行引擎（claude/codex/gemini）
- * @returns 成本统计对象
- *
- * @example
- * const { stats, formatCost } = useSessionCostCalculation(messages, 'claude');
- * console.log(formatCost(stats.totalCost)); // "$0.0123"
- */
-export function useSessionCostCalculation(messages: ClaudeStreamMessage[], engine?: string): SessionCostResult {
+export function useSessionCostCalculation(
+  messages: ClaudeStreamMessage[],
+  engine?: string
+): SessionCostResult {
   const codexCacheRef = useRef<{
     stats: SessionCostStats;
     lastUsageFingerprint: string | null;
@@ -71,10 +63,7 @@ export function useSessionCostCalculation(messages: ClaudeStreamMessage[], engin
     lastMessageCount: 0,
   });
 
-  // 计算总成本和统计
   const stats = useMemo(() => {
-    // Codex 会话在流式过程中会产生大量 item.updated 等事件，但只有 turn.completed 才带 usage。
-    // 为避免每条事件都 O(n) 重算费用，Codex 仅在检测到新的 usage 时才重新聚合。
     if (engine === 'codex') {
       const cache = codexCacheRef.current;
 
@@ -85,23 +74,31 @@ export function useSessionCostCalculation(messages: ClaudeStreamMessage[], engin
         return cache.stats;
       }
 
-      // 会话切换/重置：长度回退则清空缓存
       if (messages.length < cache.lastMessageCount) {
         cache.stats = EMPTY_STATS;
         cache.lastUsageFingerprint = null;
         cache.lastMessageCount = 0;
       }
 
-      const last = messages[messages.length - 1] as any;
-      const usage = extractUsageCandidate(last);
+      let lastUsageMessage: any = null;
+      let lastUsage: any = null;
 
-      // 末尾没有 usage -> 费用不可能变化，直接复用缓存
-      if (!usage) {
+      for (let i = messages.length - 1; i >= 0; i--) {
+        const candidate = messages[i] as any;
+        const usage = extractUsageCandidate(candidate);
+        if (usage) {
+          lastUsageMessage = candidate;
+          lastUsage = usage;
+          break;
+        }
+      }
+
+      if (!lastUsage) {
         cache.lastMessageCount = messages.length;
         return cache.stats;
       }
 
-      const fingerprint = buildUsageFingerprint(last, usage, messages.length);
+      const fingerprint = buildUsageFingerprint(lastUsageMessage, lastUsage, messages.length);
       if (fingerprint === cache.lastUsageFingerprint) {
         cache.lastMessageCount = messages.length;
         return cache.stats;
@@ -111,7 +108,7 @@ export function useSessionCostCalculation(messages: ClaudeStreamMessage[], engin
       const durationSeconds = calculateSessionDuration(messages, firstEventTimestampMs, lastEventTimestampMs);
       const apiDurationSeconds = events.length * 5;
 
-      const nextStats: SessionCostStats = {
+      cache.stats = {
         totalCost: totals.totalCost,
         totalTokens: totals.totalTokens,
         inputTokens: totals.inputTokens,
@@ -121,11 +118,10 @@ export function useSessionCostCalculation(messages: ClaudeStreamMessage[], engin
         durationSeconds,
         apiDurationSeconds,
       };
-
-      cache.stats = nextStats;
       cache.lastUsageFingerprint = fingerprint;
       cache.lastMessageCount = messages.length;
-      return nextStats;
+
+      return cache.stats;
     }
 
     if (messages.length === 0) {
@@ -139,12 +135,6 @@ export function useSessionCostCalculation(messages: ClaudeStreamMessage[], engin
       lastEventTimestampMs,
     } = aggregateSessionCost(messages);
 
-    const durationSeconds = calculateSessionDuration(messages, firstEventTimestampMs, lastEventTimestampMs);
-
-    // 计算 API 执行时长（TODO: 需要从消息中提取实际 API 响应时间）
-    // 目前使用简化估算：每条唯一 assistant 消息平均 2-10 秒
-    const apiDurationSeconds = events.length * 5; // 粗略估算
-
     return {
       totalCost: totals.totalCost,
       totalTokens: totals.totalTokens,
@@ -152,15 +142,15 @@ export function useSessionCostCalculation(messages: ClaudeStreamMessage[], engin
       outputTokens: totals.outputTokens,
       cacheReadTokens: totals.cacheReadTokens,
       cacheWriteTokens: totals.cacheWriteTokens,
-      durationSeconds,
-      apiDurationSeconds
+      durationSeconds: calculateSessionDuration(messages, firstEventTimestampMs, lastEventTimestampMs),
+      apiDurationSeconds: events.length * 5,
     };
   }, [messages, engine]);
 
-  return { 
-    stats, 
+  return {
+    stats,
     formatCost: formatCostUtil,
-    formatDuration
+    formatDuration,
   };
 }
 
@@ -169,9 +159,9 @@ function calculateSessionDuration(
   fallbackFirstEventMs?: number,
   fallbackLastEventMs?: number
 ): number {
-  // 绝大多数情况下 messages 是按时间顺序追加的；优先从两端取时间戳，避免 O(n) 扫描。
   const first = findTimestampMsFromStart(messages);
   const last = findTimestampMsFromEnd(messages);
+
   if (typeof first === 'number' && typeof last === 'number' && last >= first) {
     return (last - first) / 1000;
   }
@@ -237,20 +227,18 @@ function buildUsageFingerprint(message: any, usage: any, messageCount: number): 
       ? message.receivedAt
       : '';
 
-  // 仅提取稳定字段，避免把大对象 stringify 进指纹导致性能抖动
   const input = Number(usage?.input_tokens) || 0;
   const output = Number(usage?.output_tokens) || 0;
   const cachedInput = Number(usage?.cached_input_tokens) || 0;
   const cacheRead = Number(usage?.cache_read_tokens) || 0;
   const cacheWrite = Number(usage?.cache_creation_tokens) || Number(usage?.cache_write_tokens) || 0;
-
   const model = typeof message?.model === 'string' ? message.model : '';
-  const engine = typeof message?.engine === 'string' ? message.engine : '';
+  const resolvedEngine = typeof message?.engine === 'string' ? message.engine : '';
 
   return [
     messageCount,
     timestamp,
-    engine,
+    resolvedEngine,
     model,
     input,
     cachedInput || cacheRead,
