@@ -122,17 +122,18 @@ export function useCustomSlashCommands({
   }, [loadCommands]);
 
   // 转换为 SlashCommand 格式
-  const customCommands = useMemo((): SlashCommand[] => {
+    const customCommands = useMemo((): SlashCommand[] => {
     return rawCommands.map((cmd): SlashCommand => ({
       name: cmd.name,
       description: cmd.description || `Custom command: ${cmd.name}`,
       source: cmd.scope === 'project' ? 'project' : 'user',
       category: 'custom',
-      // 自定义命令默认支持非交互式模式（它们只是模板）
+      engine,
+      availability: 'supported',
       supportsNonInteractive: true,
       argHint: cmd.argHint || undefined,
     }));
-  }, [rawCommands]);
+  }, [engine, rawCommands]);
 
   return {
     customCommands,

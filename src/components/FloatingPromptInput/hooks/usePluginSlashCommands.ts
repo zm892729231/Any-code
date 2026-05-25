@@ -12,7 +12,7 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { invoke } from '@tauri-apps/api/core';
-import type { SlashCommand } from '../slashCommands';
+import type { ExecutionEngine, SlashCommand } from '../slashCommands';
 
 // ============================================================================
 // Backend type mappings (matching Rust structs with camelCase serde rename)
@@ -66,6 +66,8 @@ interface UsePluginSlashCommandsOptions {
   projectPath?: string;
   /** Whether to enable loading (default: true) */
   enabled?: boolean;
+  /** Current execution engine */
+  engine?: ExecutionEngine;
 }
 
 interface UsePluginSlashCommandsReturn {
@@ -90,6 +92,7 @@ interface UsePluginSlashCommandsReturn {
 export function usePluginSlashCommands({
   projectPath,
   enabled = true,
+  engine = 'claude',
 }: UsePluginSlashCommandsOptions): UsePluginSlashCommandsReturn {
   const [pluginCommands, setPluginCommands] = useState<SlashCommand[]>([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -138,6 +141,8 @@ export function usePluginSlashCommands({
               description: skill.description || `Plugin skill from ${plugin.name}`,
               source: 'user',
               category: 'plugin',
+              engine,
+              availability: 'supported',
               supportsNonInteractive: true,
             });
             addedNames.add(commandName);
@@ -153,6 +158,8 @@ export function usePluginSlashCommands({
               description: cmd.description || `Plugin command from ${plugin.name}`,
               source: 'user',
               category: 'plugin',
+              engine,
+              availability: 'supported',
               supportsNonInteractive: true,
             });
             addedNames.add(commandName);
@@ -172,6 +179,8 @@ export function usePluginSlashCommands({
           description: skill.description || `Skill: ${skill.name}`,
           source: skill.scope === 'project' ? 'project' : 'user',
           category: 'plugin',
+          engine,
+          availability: 'supported',
           supportsNonInteractive: true,
         });
         addedNames.add(skill.name);
@@ -184,7 +193,7 @@ export function usePluginSlashCommands({
     } finally {
       setIsLoading(false);
     }
-  }, [projectPath, enabled]);
+  }, [projectPath, enabled, engine]);
 
   // Load on mount and when dependencies change
   useEffect(() => {

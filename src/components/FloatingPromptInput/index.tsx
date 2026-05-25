@@ -309,7 +309,8 @@ const FloatingPromptInputInner = (
 
   // 🆕 斜杠命令支持 Claude 和 Gemini 引擎（Codex 暂不支持非交互式斜杠命令）
   const currentEngine = state.executionEngineConfig.engine;
-  const isSlashCommandSupported = currentEngine === 'claude' || currentEngine === 'gemini';
+  const isSlashCommandSupported =
+    currentEngine === 'claude' || currentEngine === 'gemini' || currentEngine === 'codex';
 
   // 🆕 自定义斜杠命令 Hook - 从后端获取用户和项目命令
   // Claude: ~/.claude/commands/*.md
@@ -324,6 +325,7 @@ const FloatingPromptInputInner = (
   const { pluginCommands } = usePluginSlashCommands({
     projectPath,
     enabled: isSlashCommandSupported && !state.isExpanded && !disabled,
+    engine: currentEngine,
   });
 
   // 合并自定义命令和插件命令

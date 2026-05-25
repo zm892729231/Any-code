@@ -25,6 +25,7 @@ import { sanitizeCodexModelId } from '@/lib/codexModelSupport';
 import type { CodexExecutionMode, CodexRateLimits } from '@/types/codex';
 import { cacheCodexModelFromStream, cacheModelFromInitMessage } from '@/lib/modelNameParser';
 import { supportsCompletionNotification } from '@/lib/utils';
+import { resolveSlashCommand } from '@/components/FloatingPromptInput/slashCommands';
 
 // ============================================================================
 // Global Type Declarations
@@ -1679,6 +1680,48 @@ export function usePromptExecution(config: UsePromptExecutionConfig): UsePromptE
       // ========================================================================
       // 6️⃣ API Execution
       // ========================================================================
+
+      const slashCommandText = prompt.trim();
+      const slashCommandName = isSlashCommandInput
+        ? slashCommandText.slice(1).split(/\s+/, 1)[0].toLowerCase()
+        : '';
+      const slashCommandDefinition = isSlashCommandInput
+        ? resolveSlashCommand(executionEngine, slashCommandName)
+        : undefined;
+      const slashCommandsRequiringExistingSession = new Set([
+        'compact',
+        'compress',
+        'context',
+        'cost',
+        'usage',
+        'stats',
+        'status',
+        'review',
+        'security-review',
+        'pr-comments',
+        'mcp',
+        'goal',
+      ]);
+      const slashCommandNeedsCurrentSession =
+        isSlashCommandInput && slashCommandsRequiringExistingSession.has(slashCommandName);
+
+      if (
+        isSlashCommandInput &&
+        slashCommandDefinition &&
+        !slashCommandDefinition.supportsNonInteractive
+      ) {
+        setError('This slash command is currently interactive-only and is not supported by the Workbench non-interactive execution flow.');
+        setIsLoading(false);
+        hasActiveSessionRef.current = false;
+        return;
+      }
+
+      if (slashCommandNeedsCurrentSession && (!effectiveSession || isFirstPrompt)) {
+        setError('This slash command must run in the current existing session. Please send a normal message first.');
+        setIsLoading(false);
+        hasActiveSessionRef.current = false;
+        return;
+      }
 
       // Execute the appropriate command based on execution engine
       // Use processedPrompt (potentially translated) for API calls
