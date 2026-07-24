@@ -5,7 +5,7 @@
  * Claude 定价：https://platform.claude.com/docs/en/about-claude/pricing
  * Codex 定价：https://platform.openai.com/docs/pricing (codex-mini-latest)
  * 价格单位：美元/百万 tokens
- * Last Updated: May 2026
+ * Last Updated: July 2026
  */
 
 export interface ModelPricing {
@@ -24,7 +24,19 @@ export const MODEL_PRICING: Record<string, ModelPricing> = {
   // Claude Models (Anthropic)
   // ============================================================================
 
-  // Claude 4.7 / 4.6 Series
+  // Claude 5 / 4.8 / 4.7 / 4.6 Series
+  'claude-opus-4.8': {
+    input: 5.0,
+    output: 25.0,
+    cacheWrite: 6.25,
+    cacheRead: 0.50
+  },
+  'claude-sonnet-5': {
+    input: 3.0,
+    output: 15.0,
+    cacheWrite: 3.75,
+    cacheRead: 0.30
+  },
   'claude-opus-4.7': {
     input: 5.0,
     output: 25.0,
@@ -104,7 +116,27 @@ export const MODEL_PRICING: Record<string, ModelPricing> = {
   // Note: Codex 使用 ChatGPT 订阅时按会话限制计费，API Key 用户按 token 计费
   // ============================================================================
 
-  // GPT-5.5 - current flagship model
+  // GPT-5.6 系列
+  'gpt-5.6-sol': {
+    input: 5.00,
+    output: 30.00,
+    cacheWrite: 0,
+    cacheRead: 0.50
+  },
+  'gpt-5.6-terra': {
+    input: 2.50,
+    output: 15.00,
+    cacheWrite: 0,
+    cacheRead: 0.25
+  },
+  'gpt-5.6-luna': {
+    input: 1.00,
+    output: 6.00,
+    cacheWrite: 0,
+    cacheRead: 0.10
+  },
+
+  // GPT-5.5
   'gpt-5.5': {
     input: 5.00,
     output: 30.00,
@@ -216,10 +248,34 @@ export const MODEL_PRICING: Record<string, ModelPricing> = {
 
   // ============================================================================
   // Gemini Models (Google)
-  // Source: https://ai.google.dev/gemini-api/docs/pricing (Last updated 2026-02 UTC)
+  // Source: https://ai.google.dev/gemini-api/docs/pricing (Last updated 2026-07 UTC)
   // ============================================================================
 
-  // Gemini 3.1 Pro Preview (Latest - February 2026)
+  // Gemini 3.6 Flash
+  'gemini-3.6-flash': {
+    input: 1.50,
+    output: 7.50,
+    cacheWrite: 0.0,
+    cacheRead: 0.15
+  },
+
+  // Gemini 3.5 Flash
+  'gemini-3.5-flash': {
+    input: 1.50,
+    output: 9.00,
+    cacheWrite: 0.0,
+    cacheRead: 0.15
+  },
+
+  // Gemini 3.5 Flash-Lite
+  'gemini-3.5-flash-lite': {
+    input: 0.30,
+    output: 2.50,
+    cacheWrite: 0.0,
+    cacheRead: 0.03
+  },
+
+  // Gemini 3.1 Pro Preview
   'gemini-3.1-pro-preview': {
     input: 2.50,
     output: 15.00,
@@ -298,10 +354,10 @@ export function getPricingForModel(model?: string, engine?: string): ModelPricin
   if (!model) {
     // 根据引擎选择默认定价
     if (engine === 'codex') {
-      return MODEL_PRICING['codex-mini-latest'];
+      return MODEL_PRICING['gpt-5.6-sol'];
     }
     if (engine === 'gemini') {
-      return MODEL_PRICING['gemini-2.5-pro'];
+      return MODEL_PRICING['gemini-3.6-flash'];
     }
     return MODEL_PRICING['default'];
   }
@@ -323,6 +379,15 @@ export function getPricingForModel(model?: string, engine?: string): ModelPricin
   // ============================================================================
 
   if (normalized.includes('gemini')) {
+    if (normalized.includes('gemini-3.6-flash') || normalized.includes('gemini_3_6_flash')) {
+      return MODEL_PRICING['gemini-3.6-flash'];
+    }
+    if (normalized.includes('gemini-3.5-flash-lite') || normalized.includes('gemini_3_5_flash_lite')) {
+      return MODEL_PRICING['gemini-3.5-flash-lite'];
+    }
+    if (normalized.includes('gemini-3.5-flash') || normalized.includes('gemini_3_5_flash')) {
+      return MODEL_PRICING['gemini-3.5-flash'];
+    }
     if (normalized.includes('gemini-3.1-pro') || normalized.includes('gemini_3_1_pro') || normalized.includes('3.1-pro')) {
       return MODEL_PRICING['gemini-3.1-pro-preview'];
     }
@@ -345,15 +410,25 @@ export function getPricingForModel(model?: string, engine?: string): ModelPricin
       return MODEL_PRICING['gemini-2.0-flash'];
     }
 
-    // Unknown Gemini model - default to Gemini 2.5 Pro
-    return MODEL_PRICING['gemini-2.5-pro'];
+    // 未知 Gemini 模型使用当前默认值估算。
+    return MODEL_PRICING['gemini-3.6-flash'];
   }
 
   // ============================================================================
   // Codex Models (OpenAI)
   // ============================================================================
 
-  // GPT-5.5 系列（当前旗舰）
+  // GPT-5.6 系列
+  if (normalized.includes('gpt-5.6-sol') || normalized.includes('gpt5.6-sol') || normalized.includes('gpt_5_6_sol')) {
+    return MODEL_PRICING['gpt-5.6-sol'];
+  }
+  if (normalized.includes('gpt-5.6-terra') || normalized.includes('gpt5.6-terra') || normalized.includes('gpt_5_6_terra')) {
+    return MODEL_PRICING['gpt-5.6-terra'];
+  }
+  if (normalized.includes('gpt-5.6-luna') || normalized.includes('gpt5.6-luna') || normalized.includes('gpt_5_6_luna')) {
+    return MODEL_PRICING['gpt-5.6-luna'];
+  }
+
   if (normalized.includes('5.5-pro') || normalized.includes('5_5_pro')) {
     return MODEL_PRICING['gpt-5.5-pro'];
   }
@@ -417,16 +492,22 @@ export function getPricingForModel(model?: string, engine?: string): ModelPricin
     return MODEL_PRICING['gpt-5-codex'];
   }
 
-  // 通用 Codex 匹配 - 默认使用 gpt-5.5
+  // 通用 Codex 匹配 - 默认使用 gpt-5.6 Sol
   if (normalized.includes('codex')) {
-    return MODEL_PRICING['gpt-5.5'];
+    return MODEL_PRICING['gpt-5.6-sol'];
   }
 
   // ============================================================================
   // Claude Models (Anthropic)
   // ============================================================================
 
-  // Claude 4.7 Series (Latest)
+  // Claude 5 / 4.8 系列
+  if (normalized.includes('opus') && (normalized.includes('4.8') || normalized.includes('4-8'))) {
+    return MODEL_PRICING['claude-opus-4.8'];
+  }
+  if (normalized.includes('sonnet-5') || normalized.includes('sonnet_5') || normalized.includes('sonnet5')) {
+    return MODEL_PRICING['claude-sonnet-5'];
+  }
   if (normalized.includes('opus') && (normalized.includes('4.7') || normalized.includes('4-7'))) {
     return MODEL_PRICING['claude-opus-4.7'];
   }
@@ -463,20 +544,20 @@ export function getPricingForModel(model?: string, engine?: string): ModelPricin
     return MODEL_PRICING['claude-haiku-4.5']; // Default to latest
   }
   if (normalized.includes('opus')) {
-    return MODEL_PRICING['claude-opus-4.7']; // Default to latest
+    return MODEL_PRICING['claude-opus-4.8']; // 默认使用最新 Opus
   }
   if (normalized.includes('sonnet')) {
-    return MODEL_PRICING['claude-sonnet-4.6']; // Default to latest
+    return MODEL_PRICING['claude-sonnet-5']; // 默认使用最新 Sonnet
   }
 
-  // Codex 引擎使用 GPT-5.5 默认定价
+  // Codex 引擎使用 GPT-5.6 Sol 默认定价
   if (engine === 'codex') {
-    return MODEL_PRICING['gpt-5.5'];
+    return MODEL_PRICING['gpt-5.6-sol'];
   }
 
   // Gemini 引擎使用 Gemini 默认定价
   if (engine === 'gemini') {
-    return MODEL_PRICING['gemini-3-flash'];
+    return MODEL_PRICING['gemini-3.6-flash'];
   }
 
   // Unknown model - use default
@@ -539,7 +620,7 @@ export function calculateMessageCost(
   model?: string,
   engine?: string
 ): number {
-  const resolvedModel = model || (engine === 'gemini' ? 'gemini-2.5-pro' : undefined);
+  const resolvedModel = model || (engine === 'gemini' ? 'gemini-3.6-flash' : undefined);
 
   // Gemini: tiered pricing depends on prompt length (<=200k vs >200k)
   const pricing =

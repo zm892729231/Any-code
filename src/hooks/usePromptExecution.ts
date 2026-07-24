@@ -1716,7 +1716,11 @@ export function usePromptExecution(config: UsePromptExecutionConfig): UsePromptE
         return;
       }
 
-      if (slashCommandNeedsCurrentSession && (!effectiveSession || isFirstPrompt)) {
+      if (
+        slashCommandNeedsCurrentSession &&
+        slashCommandName !== 'status' &&
+        (!effectiveSession || isFirstPrompt)
+      ) {
         setError('This slash command must run in the current existing session. Please send a normal message first.');
         setIsLoading(false);
         hasActiveSessionRef.current = false;
@@ -1729,6 +1733,76 @@ export function usePromptExecution(config: UsePromptExecutionConfig): UsePromptE
         // ====================================================================
         // 🆕 Codex Execution Branch
         // ====================================================================
+
+        if (isSlashCommandInput) {
+          if (slashCommandName === 'status') {
+            const codexSessionId = effectiveSession?.id || extractedSessionInfo?.sessionId || codexThreadIdRef.current;
+
+            if (!codexSessionId) {
+              setError('No active Codex session is available for /status.');
+              setIsLoading(false);
+              hasActiveSessionRef.current = false;
+              return;
+            }
+
+            try {
+              const status = await api.getCodexSessionStatus(codexSessionId);
+              const lines = [
+                '当前状态：',
+                '',
+                `会话 ID：${status.sessionId}`,
+                `项目路径：${status.projectPath || '无'}`,
+                `模型：${status.model || '未知'}`,
+                `审批策略：${status.approvalPolicy || '未知'}`,
+                `沙箱策略：${status.sandboxPolicy || '未知'}`,
+                `推理强度：${status.reasoningEffort || '未知'}`,
+                `摘要模式：${status.summaryMode || '未知'}`,
+                `活动目标：${status.activeGoal || '无'}`,
+                `目标状态：${status.goalStatus || '无'}`,
+                `Token 预算：${status.tokenBudget ?? '无'}`,
+                `已用 Tokens：${status.tokensUsed ?? status.totalTokens ?? '无'}`,
+                `剩余 Tokens：${status.remainingTokens ?? '无'}`,
+                `输入 Tokens：${status.inputTokens ?? '无'}`,
+                `缓存输入 Tokens：${status.cachedInputTokens ?? '无'}`,
+                `输出 Tokens：${status.outputTokens ?? '无'}`,
+                `上下文窗口：${status.contextWindow ?? '无'}`,
+                `主限额已用：${status.primaryRateLimit != null ? `${status.primaryRateLimit}%` : '无'}`,
+                `副限额已用：${status.secondaryRateLimit != null ? `${status.secondaryRateLimit}%` : '无'}`,
+                `最后事件时间：${status.lastTimestamp || '无'}`,
+              ];
+
+              const statusMessage: ClaudeStreamMessage = {
+                type: 'system',
+                subtype: 'command-output',
+                message: {
+                  content: [
+                    {
+                      type: 'text',
+                      text: `<local-command-stdout>${lines.join('\n')}</local-command-stdout>`,
+                    },
+                  ],
+                },
+                timestamp: new Date().toISOString(),
+                engine: 'codex' as const,
+              };
+
+              setMessages((prev) => [...prev, statusMessage]);
+              setIsLoading(false);
+              hasActiveSessionRef.current = false;
+              return;
+            } catch (error) {
+              setError(`Failed to read Codex session status: ${String(error)}`);
+              setIsLoading(false);
+              hasActiveSessionRef.current = false;
+              return;
+            }
+          }
+
+          setError('Codex slash commands are not yet fully wired into the current Workbench execution flow. To avoid creating incorrect requests or extra sessions, this command has been blocked for now.');
+          setIsLoading(false);
+          hasActiveSessionRef.current = false;
+          return;
+        }
 
         // 📝 Git 记录逻辑说明：
         // - 已有会话：已在前面第 201-230 行通过 recordCodexPromptSent 记录
@@ -1803,7 +1877,7 @@ export function usePromptExecution(config: UsePromptExecutionConfig): UsePromptE
         await api.executeGemini({
           projectPath,
           prompt: processedPrompt,
-          model: geminiModel || 'gemini-3-flash',
+          model: geminiModel || 'auto',
           approvalMode: geminiApprovalMode || 'auto_edit',
           sessionId: sessionId,  // 🔑 Pass session ID for resumption
           debug: false

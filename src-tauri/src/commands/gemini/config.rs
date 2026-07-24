@@ -64,7 +64,7 @@ pub struct GeminiConfig {
 }
 
 fn default_model() -> String {
-    "gemini-3-flash".to_string()
+    "auto".to_string()
 }
 
 fn default_approval_mode() -> String {
@@ -151,11 +151,39 @@ pub async fn update_gemini_config(config: GeminiConfig) -> Result<(), String> {
     save_gemini_config(&config)
 }
 
-/// Get available Gemini models (Gemini 3.1 / 3 series)
-/// Updated: February 2026
+/// 获取可用 Gemini 模型
+/// 更新日期：2026 年 7 月
 #[tauri::command]
 pub async fn get_gemini_models() -> Result<Vec<GeminiModelInfo>, String> {
     Ok(vec![
+        GeminiModelInfo {
+            id: "auto".to_string(),
+            name: "Auto".to_string(),
+            description: "由 Gemini CLI 为当前任务选择可用模型".to_string(),
+            context_window: 1_000_000,
+            is_default: true,
+        },
+        GeminiModelInfo {
+            id: "gemini-3.6-flash".to_string(),
+            name: "Gemini 3.6 Flash".to_string(),
+            description: "稳定版，适合代理式编码与多模态任务".to_string(),
+            context_window: 1_048_576,
+            is_default: false,
+        },
+        GeminiModelInfo {
+            id: "gemini-3.5-flash".to_string(),
+            name: "Gemini 3.5 Flash".to_string(),
+            description: "稳定版，适合长程编码工作流".to_string(),
+            context_window: 1_048_576,
+            is_default: false,
+        },
+        GeminiModelInfo {
+            id: "gemini-3.5-flash-lite".to_string(),
+            name: "Gemini 3.5 Flash-Lite".to_string(),
+            description: "稳定版，高吞吐且成本更低".to_string(),
+            context_window: 1_048_576,
+            is_default: false,
+        },
         GeminiModelInfo {
             id: "gemini-3.1-pro-preview".to_string(),
             name: "Gemini 3.1 Pro (Preview)".to_string(),
@@ -168,7 +196,7 @@ pub async fn get_gemini_models() -> Result<Vec<GeminiModelInfo>, String> {
             name: "Gemini 3 Flash".to_string(),
             description: "Fastest model for everyday coding".to_string(),
             context_window: 1_000_000,
-            is_default: true,
+            is_default: false,
         },
         GeminiModelInfo {
             id: "gemini-3-pro".to_string(),

@@ -1076,6 +1076,18 @@ export const api = {
   },
 
   /**
+   * Reads Codex session status snapshot from the persisted session file.
+   */
+  async getCodexSessionStatus(sessionId: string): Promise<import('@/types/codex').CodexSessionStatus> {
+    try {
+      return await invoke<import('@/types/codex').CodexSessionStatus>("get_codex_session_status", { sessionId });
+    } catch (error) {
+      console.error("Failed to get Codex session status:", error);
+      throw error;
+    }
+  },
+
+  /**
    * Executes a new interactive Claude Code session with streaming output
    * @param planMode - Enable Plan Mode for read-only research and planning
    * @param tabId - Unique identifier for the tab, used to filter global events

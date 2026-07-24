@@ -18,19 +18,32 @@ import { api } from './api';
 // ============================================================================
 
 export const CLAUDE_PRICING = {
+  // Claude 4.8 / 5 系列
+  'claude-opus-4-8': {
+    input: 5.0,
+    output: 25.0,
+    cache_write: 6.25,
+    cache_read: 0.50,
+  },
+  'claude-sonnet-5': {
+    input: 3.0,
+    output: 15.0,
+    cache_write: 3.75,
+    cache_read: 0.30,
+  },
   // Claude 4.7 Series (Latest - May 2026)
   'claude-opus-4-7': {
-    input: 15.0,
-    output: 75.0,
-    cache_write: 18.75,
-    cache_read: 1.50,
+    input: 5.0,
+    output: 25.0,
+    cache_write: 6.25,
+    cache_read: 0.50,
   },
   // Claude 4.6 Series
   'claude-opus-4-6': {
-    input: 15.0,
-    output: 75.0,
-    cache_write: 18.75,
-    cache_read: 1.50,
+    input: 5.0,
+    output: 25.0,
+    cache_write: 6.25,
+    cache_read: 0.50,
   },
   'claude-sonnet-4-6': {
     input: 3.0,
@@ -104,6 +117,10 @@ export const CLAUDE_PRICING = {
 // ============================================================================
 
 export const CLAUDE_CONTEXT_WINDOWS = {
+  'claude-opus-4-8': 1_000_000,
+  'claude-opus-4-8[1m]': 1_000_000,
+  'claude-sonnet-5': 1_000_000,
+  'claude-sonnet-5[1m]': 1_000_000,
   // Claude 4.7 / 4.6 Series
   'claude-opus-4-7': 200000,
   'claude-opus-4-7[1m]': 1000000,
@@ -131,6 +148,9 @@ export const CLAUDE_CONTEXT_WINDOWS = {
 // ============================================================================
 
 export const CODEX_CONTEXT_WINDOWS = {
+  'gpt-5.6-sol': 1_050_000,
+  'gpt-5.6-terra': 1_050_000,
+  'gpt-5.6-luna': 1_050_000,
   'gpt-5.5': 1_050_000,
   'gpt-5.5-pro': 1_050_000,
   'gpt-5.4': 1_050_000,
@@ -161,6 +181,10 @@ export const CODEX_CONTEXT_WINDOWS = {
 // ============================================================================
 
 export const GEMINI_CONTEXT_WINDOWS = {
+  'auto': 1_000_000,
+  'gemini-3.6-flash': 1_048_576,
+  'gemini-3.5-flash': 1_048_576,
+  'gemini-3.5-flash-lite': 1_048_576,
   'gemini-3.1-pro-preview': 2_000_000,
   'gemini-3-pro-preview': 1_000_000,
   'gemini-3-pro-image-preview': 1_000_000,
@@ -212,6 +236,16 @@ export function getContextWindowSize(model?: string, engine?: string): number {
     // 灏濊瘯鐩存帴鍖归厤
     if (lowerModel in CODEX_CONTEXT_WINDOWS) {
       return CODEX_CONTEXT_WINDOWS[lowerModel as keyof typeof CODEX_CONTEXT_WINDOWS];
+    }
+
+    if (lowerModel.includes('gpt-5.6-sol') || lowerModel.includes('gpt_5_6_sol')) {
+      return CODEX_CONTEXT_WINDOWS['gpt-5.6-sol'];
+    }
+    if (lowerModel.includes('gpt-5.6-terra') || lowerModel.includes('gpt_5_6_terra')) {
+      return CODEX_CONTEXT_WINDOWS['gpt-5.6-terra'];
+    }
+    if (lowerModel.includes('gpt-5.6-luna') || lowerModel.includes('gpt_5_6_luna')) {
+      return CODEX_CONTEXT_WINDOWS['gpt-5.6-luna'];
     }
 
     if (lowerModel.includes('5.5-pro') || lowerModel.includes('5_5_pro')) {
@@ -297,8 +331,10 @@ export function getContextWindowSize(model?: string, engine?: string): number {
   return CLAUDE_CONTEXT_WINDOWS['default'];
 }
 export const MODEL_ALIASES = {
-  'opus': 'claude-opus-4-7',
-  'opus1m': 'claude-opus-4-7[1m]',
+  'opus': 'claude-opus-4-8',
+  'opus1m': 'claude-opus-4-8[1m]',
+  'opus4.8': 'claude-opus-4-8',
+  'opus-4.8': 'claude-opus-4-8',
   'opus4.7': 'claude-opus-4-7',
   'opus-4.7': 'claude-opus-4-7',
   'opus4.6': 'claude-opus-4-6',
@@ -307,8 +343,10 @@ export const MODEL_ALIASES = {
   'opus-4.5': 'claude-opus-4-5',
   'opus4.1': 'claude-opus-4-1',
   'opus-4.1': 'claude-opus-4-1',
-  'sonnet': 'claude-sonnet-4-6',
-  'sonnet1m': 'claude-sonnet-4-6[1m]',
+  'sonnet': 'claude-sonnet-5',
+  'sonnet1m': 'claude-sonnet-5[1m]',
+  'sonnet5': 'claude-sonnet-5',
+  'sonnet-5': 'claude-sonnet-5',
   'sonnet4.6': 'claude-sonnet-4-6',
   'sonnet-4.6': 'claude-sonnet-4-6',
   'sonnet4.5': 'claude-sonnet-4-5',

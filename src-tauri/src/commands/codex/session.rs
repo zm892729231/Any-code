@@ -8,6 +8,8 @@
  */
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
+use std::fs::File;
+use std::io::{BufRead, BufReader as StdBufReader};
 use std::process::Stdio;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -123,6 +125,31 @@ pub struct CodexSession {
 
     /// Last message timestamp (ISO string)
     pub last_message_timestamp: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CodexSessionStatus {
+    pub session_id: String,
+    pub project_path: String,
+    pub model: Option<String>,
+    pub approval_policy: Option<String>,
+    pub sandbox_policy: Option<String>,
+    pub reasoning_effort: Option<String>,
+    pub summary_mode: Option<String>,
+    pub active_goal: Option<String>,
+    pub goal_status: Option<String>,
+    pub token_budget: Option<u64>,
+    pub tokens_used: Option<u64>,
+    pub remaining_tokens: Option<u64>,
+    pub primary_rate_limit: Option<f64>,
+    pub secondary_rate_limit: Option<f64>,
+    pub context_window: Option<u64>,
+    pub input_tokens: Option<u64>,
+    pub cached_input_tokens: Option<u64>,
+    pub output_tokens: Option<u64>,
+    pub total_tokens: Option<u64>,
+    pub last_timestamp: Option<String>,
 }
 
 /// Codex process handle with PID for proper cleanup
@@ -373,10 +400,10 @@ pub async fn list_codex_sessions() -> Result<Vec<CodexSession>, String> {
 
 /// Parses a Codex session JSONL file to extract metadata
 pub fn parse_codex_session_file(path: &std::path::Path) -> Option<CodexSession> {
-    use std::io::{BufRead, BufReader};
+    use std::io::BufRead;
 
     let file = std::fs::File::open(path).ok()?;
-    let reader = BufReader::new(file);
+    let reader = StdBufReader::new(file);
     let mut lines = reader.lines();
 
     // Read first line (session_meta)
@@ -483,6 +510,175 @@ pub fn parse_codex_session_file(path: &std::path::Path) -> Option<CodexSession> 
         status: "completed".to_string(),
         first_message,
         last_message_timestamp: last_timestamp,
+    })
+}
+
+#[tauri::command]
+pub async fn get_codex_session_status(session_id: String) -> Result<CodexSessionStatus, String> {
+    let sessions_dir = get_codex_sessions_dir()?;
+    let session_file = find_session_file(&sessions_dir, &session_id)
+        .ok_or_else(|| format!("Session file not found for ID: {}", session_id))?;
+
+    let file = File::open(&session_file)
+        .map_err(|e| format!("Failed to open session file: {}", e))?;
+    let reader = StdBufReader::new(file);
+
+    let mut project_path = String::new();
+    let mut model: Option<String> = None;
+    let mut approval_policy: Option<String> = None;
+    let mut sandbox_policy: Option<String> = None;
+    let mut reasoning_effort: Option<String> = None;
+    let mut summary_mode: Option<String> = None;
+    let mut active_goal: Option<String> = None;
+    let mut goal_status: Option<String> = None;
+    let mut token_budget: Option<u64> = None;
+    let mut tokens_used: Option<u64> = None;
+    let mut remaining_tokens: Option<u64> = None;
+    let mut primary_rate_limit: Option<f64> = None;
+    let mut secondary_rate_limit: Option<f64> = None;
+    let mut context_window: Option<u64> = None;
+    let mut input_tokens: Option<u64> = None;
+    let mut cached_input_tokens: Option<u64> = None;
+    let mut output_tokens: Option<u64> = None;
+    let mut total_tokens: Option<u64> = None;
+    let mut last_timestamp: Option<String> = None;
+
+    for line_result in reader.lines() {
+        let line = match line_result {
+            Ok(line) if !line.trim().is_empty() => line,
+            _ => continue,
+        };
+
+        let event: serde_json::Value = match serde_json::from_str(&line) {
+            Ok(event) => event,
+            Err(_) => continue,
+        };
+
+        if let Some(ts) = event.get("timestamp").and_then(|v| v.as_str()) {
+            last_timestamp = Some(ts.to_string());
+        }
+
+        match event.get("type").and_then(|v| v.as_str()) {
+            Some("session_meta") => {
+                if let Some(payload) = event.get("payload").and_then(|v| v.as_object()) {
+                    if let Some(cwd) = payload.get("cwd").and_then(|v| v.as_str()) {
+                        project_path = cwd.to_string();
+                    }
+                }
+            }
+            Some("turn_context") => {
+                if let Some(payload) = event.get("payload").and_then(|v| v.as_object()) {
+                    if let Some(cwd) = payload.get("cwd").and_then(|v| v.as_str()) {
+                        project_path = cwd.to_string();
+                    }
+                    if let Some(value) = payload.get("model").and_then(|v| v.as_str()) {
+                        model = Some(value.to_string());
+                    }
+                    if let Some(value) = payload.get("approval_policy").and_then(|v| v.as_str()) {
+                        approval_policy = Some(value.to_string());
+                    }
+                    if let Some(sandbox) = payload.get("sandbox_policy") {
+                        sandbox_policy = Some(sandbox.to_string());
+                    }
+                    if let Some(value) = payload.get("effort").and_then(|v| v.as_str()) {
+                        reasoning_effort = Some(value.to_string());
+                    }
+                    if let Some(value) = payload.get("summary").and_then(|v| v.as_str()) {
+                        summary_mode = Some(value.to_string());
+                    }
+                }
+            }
+            Some("event_msg") => {
+                if let Some(payload) = event.get("payload").and_then(|v| v.as_object()) {
+                    match payload.get("type").and_then(|v| v.as_str()) {
+                        Some("token_count") => {
+                            if let Some(info) = payload.get("info").and_then(|v| v.as_object()) {
+                                if let Some(total_usage) =
+                                    info.get("total_token_usage").and_then(|v| v.as_object())
+                                {
+                                    input_tokens = total_usage
+                                        .get("input_tokens")
+                                        .and_then(|v| v.as_u64());
+                                    cached_input_tokens = total_usage
+                                        .get("cached_input_tokens")
+                                        .and_then(|v| v.as_u64());
+                                    output_tokens = total_usage
+                                        .get("output_tokens")
+                                        .and_then(|v| v.as_u64());
+                                    total_tokens = total_usage
+                                        .get("total_tokens")
+                                        .and_then(|v| v.as_u64());
+                                }
+
+                                context_window = info
+                                    .get("model_context_window")
+                                    .and_then(|v| v.as_u64());
+                            }
+
+                            if let Some(rate_limits) =
+                                payload.get("rate_limits").and_then(|v| v.as_object())
+                            {
+                                primary_rate_limit = rate_limits
+                                    .get("primary")
+                                    .and_then(|v| v.get("used_percent"))
+                                    .and_then(|v| v.as_f64());
+                                secondary_rate_limit = rate_limits
+                                    .get("secondary")
+                                    .and_then(|v| v.get("used_percent"))
+                                    .and_then(|v| v.as_f64());
+                            }
+                        }
+                        Some("thread_goal_updated") => {
+                            active_goal = payload
+                                .get("objective")
+                                .and_then(|v| v.as_str())
+                                .map(|v| v.to_string());
+                            goal_status = payload
+                                .get("status")
+                                .and_then(|v| v.as_str())
+                                .map(|v| v.to_string());
+                            token_budget = payload
+                                .get("tokenBudget")
+                                .and_then(|v| v.as_u64());
+                            tokens_used = payload
+                                .get("tokensUsed")
+                                .and_then(|v| v.as_u64());
+                        }
+                        _ => {}
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+
+    if let (Some(budget), Some(used)) = (token_budget, tokens_used) {
+        if budget >= used {
+            remaining_tokens = Some(budget - used);
+        }
+    }
+
+    Ok(CodexSessionStatus {
+        session_id,
+        project_path,
+        model,
+        approval_policy,
+        sandbox_policy,
+        reasoning_effort,
+        summary_mode,
+        active_goal,
+        goal_status,
+        token_budget,
+        tokens_used,
+        remaining_tokens,
+        primary_rate_limit,
+        secondary_rate_limit,
+        context_window,
+        input_tokens,
+        cached_input_tokens,
+        output_tokens,
+        total_tokens,
+        last_timestamp,
     })
 }
 

@@ -8,8 +8,8 @@ import { getCachedModelNames } from "@/lib/modelNameParser";
  * session metadata still takes precedence when we know the exact model.
  */
 const DEFAULT_MODEL_NAMES: Record<string, string> = {
-  sonnet: "Claude Sonnet 4.6",
-  opus: "Claude Opus 4.7",
+  sonnet: "Claude Sonnet 5",
+  opus: "Claude Opus 4.8",
 };
 
 /**
@@ -64,7 +64,7 @@ export const MODELS: ModelConfig[] = getModels();
 
 /**
  * Thinking modes configuration
- * Claude 4.6 Adaptive Thinking with effort levels
+ * Claude Sonnet 5 自适应思考与努力级别
  * Controls thinking depth via CLAUDE_CODE_THINKING_EFFORT env var
  *
  * Note: Names and descriptions are translation keys that will be resolved at runtime

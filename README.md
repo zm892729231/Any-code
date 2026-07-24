@@ -60,10 +60,7 @@ Any Code 是一个为 AI 驱动的代码开发工作流量身打造的专业桌�
 
 **Google Gemini 引擎** 🆕
 - Gemini CLI 完整集成
-- 支持多种 Gemini 模型：
-  - Gemini 3 Pro (Preview)
-  - Gemini 2.5 Pro/Flash
-  - Gemini 2.0 Flash (Exp)
+- 支持 Gemini CLI 的 `auto` 自动路由，以及 Gemini 3.6 Flash、Gemini 3.5 Flash、Gemini 3.5 Flash-Lite 等模型
 - 三种认证方式：
   - Google OAuth（推荐）
   - API Key
@@ -659,7 +656,7 @@ npm run tauri:build-fast
 // ~/.anycode/gemini/config.json
 {
   "authMethod": "google_oauth",  // google_oauth | api_key | vertex_ai
-  "defaultModel": "gemini-2.5-pro",
+  "defaultModel": "auto",
   "approvalMode": "auto_edit",   // auto_edit | yolo | default
   "apiKey": "YOUR_API_KEY",      // 仅 api_key 模式需要
   "googleCloudProject": "",      // 仅 vertex_ai 模式需要
@@ -670,7 +667,11 @@ npm run tauri:build-fast
 **支持的 Gemini 模型**：
 | 模型 ID | 名称 | 上下文窗口 |
 |---------|------|-----------|
-| `gemini-3-pro-preview` | Gemini 3 Pro (Preview) | 1,000,000 |
+| `auto` | Gemini CLI 自动选择（推荐默认值） | 由 CLI 决定 |
+| `gemini-3.6-flash` | Gemini 3.6 Flash | 1,048,576 |
+| `gemini-3.5-flash` | Gemini 3.5 Flash | 1,048,576 |
+| `gemini-3.5-flash-lite` | Gemini 3.5 Flash-Lite | 1,048,576 |
+| `gemini-3.1-pro-preview` | Gemini 3.1 Pro (Preview) | 2,000,000 |
 | `gemini-2.5-pro` | Gemini 2.5 Pro | 1,000,000 |
 | `gemini-2.5-flash` | Gemini 2.5 Flash | 1,000,000 |
 | `gemini-2.0-flash-exp` | Gemini 2.0 Flash (Experimental) | 1,000,000 |

@@ -248,6 +248,29 @@ export interface CodexRateLimits {
   updatedAt?: string;
 }
 
+export interface CodexSessionStatus {
+  sessionId: string;
+  projectPath: string;
+  model?: string;
+  approvalPolicy?: string;
+  sandboxPolicy?: string;
+  reasoningEffort?: string;
+  summaryMode?: string;
+  activeGoal?: string;
+  goalStatus?: string;
+  tokenBudget?: number;
+  tokensUsed?: number;
+  remainingTokens?: number;
+  primaryRateLimit?: number;
+  secondaryRateLimit?: number;
+  contextWindow?: number;
+  inputTokens?: number;
+  cachedInputTokens?: number;
+  outputTokens?: number;
+  totalTokens?: number;
+  lastTimestamp?: string;
+}
+
 /**
  * Codex item to message conversion metadata
  */

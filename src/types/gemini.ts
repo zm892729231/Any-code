@@ -177,6 +177,34 @@ export function isGeminiMessage(msg: unknown): msg is GeminiUnifiedMessage {
  */
 export const GEMINI_MODELS: GeminiModelInfo[] = [
   {
+    id: "auto",
+    name: "Auto",
+    description: "Let Gemini CLI select an available model for the task",
+    contextWindow: 1_000_000,
+    isDefault: true,
+  },
+  {
+    id: "gemini-3.6-flash",
+    name: "Gemini 3.6 Flash",
+    description: "Latest stable model for agentic and multimodal tasks",
+    contextWindow: 1_048_576,
+    isDefault: false,
+  },
+  {
+    id: "gemini-3.5-flash",
+    name: "Gemini 3.5 Flash",
+    description: "Stable frontier model for long-running coding workflows",
+    contextWindow: 1_048_576,
+    isDefault: false,
+  },
+  {
+    id: "gemini-3.5-flash-lite",
+    name: "Gemini 3.5 Flash-Lite",
+    description: "Stable high-throughput, cost-efficient model",
+    contextWindow: 1_048_576,
+    isDefault: false,
+  },
+  {
     id: "gemini-3.1-pro-preview",
     name: "Gemini 3.1 Pro (Preview)",
     description: "Latest flagship model with 2M context (February 2026)",
@@ -218,7 +246,7 @@ export const GEMINI_MODELS: GeminiModelInfo[] = [
  */
 export const DEFAULT_GEMINI_CONFIG: GeminiConfig = {
   authMethod: "google_oauth",
-  defaultModel: "gemini-3-flash",
+  defaultModel: "auto",
   approvalMode: "auto_edit",
 };
 

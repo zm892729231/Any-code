@@ -61,7 +61,7 @@ export interface CurrentGeminiConfig {
 export function generateThirdPartyEnv(
   apiKey: string,
   baseUrl: string,
-  model = "gemini-3-pro-preview"
+  model = "gemini-3.6-flash"
 ): Record<string, string> {
   return {
     GEMINI_API_KEY: apiKey || "",
@@ -88,7 +88,7 @@ export function extractBaseUrlFromEnv(env: Record<string, string>): string {
  * 从环境变量中提取模型
  */
 export function extractModelFromEnv(env: Record<string, string>): string {
-  return env.GEMINI_MODEL || "gemini-3-pro-preview";
+  return env.GEMINI_MODEL || "gemini-3.6-flash";
 }
 
 /**
@@ -111,9 +111,9 @@ export const geminiProviderPresets: GeminiProviderPreset[] = [
     websiteUrl: "",
     env: {
       GOOGLE_GEMINI_BASE_URL: "",
-      GEMINI_MODEL: "gemini-3-pro-preview",
+      GEMINI_MODEL: "gemini-3.6-flash",
     },
-    model: "gemini-3-pro-preview",
+    model: "gemini-3.6-flash",
     description: "provider.geminiPresets.customDesc",
     category: "custom",
     isCustomTemplate: true,

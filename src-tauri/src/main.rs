@@ -149,6 +149,7 @@ use commands::codex::{
     get_codex_multi_agent_config,
     get_codex_path,
     get_codex_prompt_list,
+    get_codex_session_status,
     // Codex provider management
     get_codex_provider_presets,
     // Codex usage statistics
@@ -525,6 +526,7 @@ fn main() {
             list_codex_sessions,
             delete_codex_session,
             load_codex_session_history,
+            get_codex_session_status,
             get_codex_prompt_list,
             check_codex_rewind_capabilities,
             check_codex_availability,

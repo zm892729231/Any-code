@@ -95,6 +95,34 @@ struct ModelPricing {
 fn get_gemini_pricing(model: &str) -> ModelPricing {
     let normalized = model.to_lowercase();
 
+    // Gemini 3.6 Flash
+    if normalized.contains("gemini-3.6-flash") || normalized.contains("gemini_3_6_flash") {
+        return ModelPricing {
+            input: 1.50,
+            output: 7.50,
+            cache_read: 0.15,
+        };
+    }
+
+    // Gemini 3.5 Flash-Lite
+    if normalized.contains("gemini-3.5-flash-lite") || normalized.contains("gemini_3_5_flash_lite")
+    {
+        return ModelPricing {
+            input: 0.30,
+            output: 2.50,
+            cache_read: 0.03,
+        };
+    }
+
+    // Gemini 3.5 Flash
+    if normalized.contains("gemini-3.5-flash") || normalized.contains("gemini_3_5_flash") {
+        return ModelPricing {
+            input: 1.50,
+            output: 9.00,
+            cache_read: 0.15,
+        };
+    }
+
     // Gemini 3.1 Pro Preview (Latest - February 2026)
     if normalized.contains("gemini-3.1-pro")
         || normalized.contains("gemini_3_1_pro")
@@ -161,11 +189,11 @@ fn get_gemini_pricing(model: &str) -> ModelPricing {
         };
     }
 
-    // Default to Gemini 2.5 Pro pricing
+    // 默认使用 Gemini 3.6 Flash 定价
     ModelPricing {
-        input: 1.25,
-        output: 10.00,
-        cache_read: 0.125,
+        input: 1.50,
+        output: 7.50,
+        cache_read: 0.15,
     }
 }
 
@@ -195,7 +223,7 @@ fn parse_session_for_usage(path: &PathBuf, project_hash: &str) -> Option<GeminiS
     // Extract token usage from messages
     let mut total_input_tokens: u64 = 0;
     let mut total_output_tokens: u64 = 0;
-    let mut model = "gemini-3-flash".to_string();
+    let mut model = "gemini-3.6-flash".to_string();
     let mut first_message: Option<String> = None;
 
     for message in &detail.messages {

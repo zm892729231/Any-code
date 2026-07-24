@@ -96,6 +96,33 @@ struct ModelPricing {
 fn get_codex_pricing(model: &str) -> ModelPricing {
     let normalized = model.to_lowercase();
 
+    // GPT-5.6 Sol
+    if normalized.contains("gpt-5.6-sol") || normalized.contains("gpt_5_6_sol") {
+        return ModelPricing {
+            input: 5.00,
+            output: 30.00,
+            cache_read: 0.50,
+        };
+    }
+
+    // GPT-5.6 Terra
+    if normalized.contains("gpt-5.6-terra") || normalized.contains("gpt_5_6_terra") {
+        return ModelPricing {
+            input: 2.50,
+            output: 15.00,
+            cache_read: 0.25,
+        };
+    }
+
+    // GPT-5.6 Luna
+    if normalized.contains("gpt-5.6-luna") || normalized.contains("gpt_5_6_luna") {
+        return ModelPricing {
+            input: 1.00,
+            output: 6.00,
+            cache_read: 0.10,
+        };
+    }
+
     // GPT-5.5 Pro (higher-compute tier, no cached-input discount)
     if normalized.contains("5.5-pro") || normalized.contains("5_5_pro") {
         return ModelPricing {
@@ -239,7 +266,7 @@ fn get_codex_pricing(model: &str) -> ModelPricing {
         };
     }
 
-    // Default to gpt-5.5 pricing
+    // 默认使用 GPT-5.6 Sol 定价
     ModelPricing {
         input: 5.00,
         output: 30.00,

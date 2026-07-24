@@ -69,7 +69,7 @@ pub struct ProjectUsage {
 // ============================================================================
 // Claude Model Pricing - Single Source of Truth
 // Source: https://platform.claude.com/docs/en/about-claude/pricing
-// Last Updated: May 2026
+// Last Updated: July 2026
 // ============================================================================
 
 /// Model pricing structure (prices per million tokens)
@@ -84,6 +84,8 @@ struct ModelPricing {
 /// Model family enumeration for categorization
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum ModelFamily {
+    Opus48,   // Claude 4.8 Opus
+    Sonnet5,  // Claude 5 Sonnet
     Opus47,   // Claude 4.7 Opus
     Opus46,   // Claude 4.6 Opus
     Sonnet46, // Claude 4.6 Sonnet
@@ -98,6 +100,18 @@ impl ModelPricing {
     /// Get pricing for a specific model family
     const fn for_family(family: ModelFamily) -> Self {
         match family {
+            ModelFamily::Opus48 => ModelPricing {
+                input: 5.0,
+                output: 25.0,
+                cache_write: 6.25,
+                cache_read: 0.50,
+            },
+            ModelFamily::Sonnet5 => ModelPricing {
+                input: 3.0,
+                output: 15.0,
+                cache_write: 3.75,
+                cache_read: 0.30,
+            },
             // Claude 4.7 Series (Latest - May 2026)
             ModelFamily::Opus47 => ModelPricing {
                 input: 5.0,
@@ -176,6 +190,16 @@ fn parse_model_family(model: &str) -> ModelFamily {
     // Priority-based matching (order matters!)
     // Check for specific model families in order from most to least specific
 
+    if normalized.contains("opus") && (normalized.contains("4.8") || normalized.contains("4-8")) {
+        return ModelFamily::Opus48;
+    }
+    if normalized.contains("sonnet-5")
+        || normalized.contains("sonnet_5")
+        || normalized.contains("sonnet5")
+    {
+        return ModelFamily::Sonnet5;
+    }
+
     // Claude 4.7 Series (Latest)
     if normalized.contains("opus") && (normalized.contains("4.7") || normalized.contains("4-7")) {
         return ModelFamily::Opus47;
@@ -210,10 +234,10 @@ fn parse_model_family(model: &str) -> ModelFamily {
         return ModelFamily::Haiku45; // Default to latest Haiku
     }
     if normalized.contains("opus") {
-        return ModelFamily::Opus47; // Default to latest Opus
+        return ModelFamily::Opus48; // 默认使用最新 Opus
     }
     if normalized.contains("sonnet") {
-        return ModelFamily::Sonnet46; // Default to latest Sonnet
+        return ModelFamily::Sonnet5; // 默认使用最新 Sonnet
     }
 
     ModelFamily::Unknown

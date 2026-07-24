@@ -27,6 +27,34 @@ export interface GeminiModelConfig {
  */
 const DEFAULT_GEMINI_MODELS: GeminiModelConfig[] = [
   {
+    id: 'auto',
+    name: 'Auto',
+    description: '由 Gemini CLI 按任务和账户权限选择可用模型',
+    icon: <Sparkles className="h-4 w-4 text-blue-500" />,
+    isDefault: true,
+  },
+  {
+    id: 'gemini-3.6-flash',
+    name: 'Gemini 3.6 Flash',
+    description: '稳定版，适合代理式编码与多模态任务，1M 上下文',
+    icon: <Sparkles className="h-4 w-4 text-blue-500" />,
+    isDefault: false,
+  },
+  {
+    id: 'gemini-3.5-flash',
+    name: 'Gemini 3.5 Flash',
+    description: '稳定版，适合长程代理与复杂编码任务，1M 上下文',
+    icon: <Sparkles className="h-4 w-4 text-blue-500" />,
+    isDefault: false,
+  },
+  {
+    id: 'gemini-3.5-flash-lite',
+    name: 'Gemini 3.5 Flash-Lite',
+    description: '稳定版，适合高吞吐和低成本子任务，1M 上下文',
+    icon: <Gauge className="h-4 w-4 text-yellow-500" />,
+    isDefault: false,
+  },
+  {
     id: 'gemini-3.1-pro-preview',
     name: 'Gemini 3.1 Pro (Preview)',
     description: '最新旗舰模型，2M 上下文（2026年2月）',
