@@ -25,6 +25,24 @@ export const MODEL_PRICING: Record<string, ModelPricing> = {
   // ============================================================================
 
   // Claude 5 / 4.8 / 4.7 / 4.6 Series
+  'claude-fable-5': {
+    input: 10.0,
+    output: 50.0,
+    cacheWrite: 12.50,
+    cacheRead: 1.0
+  },
+  'claude-mythos-5': {
+    input: 10.0,
+    output: 50.0,
+    cacheWrite: 12.50,
+    cacheRead: 1.0
+  },
+  'claude-opus-5': {
+    input: 5.0,
+    output: 25.0,
+    cacheWrite: 6.25,
+    cacheRead: 0.50
+  },
   'claude-opus-4.8': {
     input: 5.0,
     output: 25.0,
@@ -502,6 +520,15 @@ export function getPricingForModel(model?: string, engine?: string): ModelPricin
   // ============================================================================
 
   // Claude 5 / 4.8 系列
+  if (normalized.includes('fable')) {
+    return MODEL_PRICING['claude-fable-5'];
+  }
+  if (normalized.includes('mythos')) {
+    return MODEL_PRICING['claude-mythos-5'];
+  }
+  if (normalized.includes('opus-5') || normalized.includes('opus_5')) {
+    return MODEL_PRICING['claude-opus-5'];
+  }
   if (normalized.includes('opus') && (normalized.includes('4.8') || normalized.includes('4-8'))) {
     return MODEL_PRICING['claude-opus-4.8'];
   }
@@ -537,6 +564,14 @@ export function getPricingForModel(model?: string, engine?: string): ModelPricin
   // Claude 4.1 Series
   if (normalized.includes('opus') && (normalized.includes('4.1') || normalized.includes('4-1'))) {
     return MODEL_PRICING['claude-opus-4.1'];
+  }
+
+  // 官方 Claude Code alias 的解析结果由服务端决定；`best` 的无 Fable 回退为 Opus 5。
+  if (normalized === 'best' || normalized === 'opus' || normalized === 'opusplan') {
+    return MODEL_PRICING['claude-opus-5'];
+  }
+  if (normalized === 'fable') {
+    return MODEL_PRICING['claude-fable-5'];
   }
 
   // Generic family detection (fallback - MUST match backend)

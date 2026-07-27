@@ -5,7 +5,7 @@
  * 新建会话使用此默认模型，历史会话保持原有模型记忆。
  */
 
-import { ModelType } from "./types";
+import { isClaudeModelType, ModelType } from "./types";
 
 const STORAGE_KEY = "claude_default_model";
 
@@ -63,5 +63,5 @@ export function isDefaultModel(model: ModelType): boolean {
  * 验证模型类型是否有效
  */
 function isValidModelType(value: string): value is ModelType {
-  return ["sonnet", "opus", "sonnet1m", "opus1m", "custom"].includes(value);
+  return isClaudeModelType(value);
 }

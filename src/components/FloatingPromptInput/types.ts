@@ -3,7 +3,35 @@ import { ReactNode } from "react";
 /**
  * Model type definition
  */
-export type ModelType = "sonnet" | "opus" | "sonnet1m" | "opus1m" | "custom";
+export const CLAUDE_MODEL_TYPES = [
+  "default",
+  "best",
+  "fable",
+  "sonnet",
+  "opus",
+  "haiku",
+  "sonnet1m",
+  "opus1m",
+  "opusplan",
+  "claude-fable-5",
+  "claude-mythos-5",
+  "claude-opus-5",
+  "claude-opus-4-8",
+  "claude-opus-4-7",
+  "claude-opus-4-6",
+  "claude-opus-4-5",
+  "claude-sonnet-5",
+  "claude-sonnet-4-6",
+  "claude-sonnet-4-5",
+  "claude-haiku-4-5",
+  "custom",
+] as const;
+
+export type ModelType = typeof CLAUDE_MODEL_TYPES[number];
+
+export function isClaudeModelType(value: string): value is ModelType {
+  return (CLAUDE_MODEL_TYPES as readonly string[]).includes(value);
+}
 
 /**
  * Thinking mode type definition

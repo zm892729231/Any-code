@@ -19,6 +19,24 @@ import { api } from './api';
 
 export const CLAUDE_PRICING = {
   // Claude 4.8 / 5 系列
+  'claude-fable-5': {
+    input: 10.0,
+    output: 50.0,
+    cache_write: 12.50,
+    cache_read: 1.0,
+  },
+  'claude-mythos-5': {
+    input: 10.0,
+    output: 50.0,
+    cache_write: 12.50,
+    cache_read: 1.0,
+  },
+  'claude-opus-5': {
+    input: 5.0,
+    output: 25.0,
+    cache_write: 6.25,
+    cache_read: 0.50,
+  },
   'claude-opus-4-8': {
     input: 5.0,
     output: 25.0,
@@ -117,17 +135,20 @@ export const CLAUDE_PRICING = {
 // ============================================================================
 
 export const CLAUDE_CONTEXT_WINDOWS = {
+  'claude-fable-5': 1_000_000,
+  'claude-mythos-5': 1_000_000,
+  'claude-opus-5': 1_000_000,
   'claude-opus-4-8': 1_000_000,
   'claude-opus-4-8[1m]': 1_000_000,
   'claude-sonnet-5': 1_000_000,
   'claude-sonnet-5[1m]': 1_000_000,
   // Claude 4.7 / 4.6 Series
-  'claude-opus-4-7': 200000,
-  'claude-opus-4-7[1m]': 1000000,
-  'claude-opus-4-6': 200000,
-  'claude-opus-4-6[1m]': 1000000,
-  'claude-sonnet-4-6': 200000,
-  'claude-sonnet-4-6[1m]': 1000000,
+  'claude-opus-4-7': 1_000_000,
+  'claude-opus-4-7[1m]': 1_000_000,
+  'claude-opus-4-6': 1_000_000,
+  'claude-opus-4-6[1m]': 1_000_000,
+  'claude-sonnet-4-6': 1_000_000,
+  'claude-sonnet-4-6[1m]': 1_000_000,
   // Claude 4.5 Series
   'claude-opus-4-5': 200000,
   'claude-opus-4-5-20251101': 200000,
@@ -331,8 +352,13 @@ export function getContextWindowSize(model?: string, engine?: string): number {
   return CLAUDE_CONTEXT_WINDOWS['default'];
 }
 export const MODEL_ALIASES = {
-  'opus': 'claude-opus-4-8',
-  'opus1m': 'claude-opus-4-8[1m]',
+  'default': 'claude-sonnet-5',
+  'best': 'claude-opus-5',
+  'fable': 'claude-fable-5',
+  'mythos': 'claude-mythos-5',
+  'opus': 'claude-opus-5',
+  'opus1m': 'claude-opus-5',
+  'opusplan': 'claude-opus-5',
   'opus4.8': 'claude-opus-4-8',
   'opus-4.8': 'claude-opus-4-8',
   'opus4.7': 'claude-opus-4-7',
@@ -499,7 +525,7 @@ export class TokenCounterService {
    * model identification and pricing across frontend and backend.
    */
   public normalizeModel(model?: string): string {
-    if (!model) return 'claude-sonnet-4-6';
+    if (!model) return 'claude-sonnet-5';
 
     // Normalize: lowercase + remove common prefixes/suffixes
     let normalized = model.toLowerCase();
@@ -514,7 +540,23 @@ export class TokenCounterService {
 
     // Priority-based matching (order matters! MUST match backend logic)
 
-    // Claude 4.7 Series (Latest)
+    if (normalized.includes('fable')) {
+      return 'claude-fable-5';
+    }
+    if (normalized.includes('mythos')) {
+      return 'claude-mythos-5';
+    }
+    if (normalized.includes('opus-5') || normalized.includes('opus_5')) {
+      return 'claude-opus-5';
+    }
+    if (normalized.includes('opus') && (normalized.includes('4.8') || normalized.includes('4-8'))) {
+      return 'claude-opus-4-8';
+    }
+    if (normalized.includes('sonnet-5') || normalized.includes('sonnet_5') || normalized.includes('sonnet5')) {
+      return 'claude-sonnet-5';
+    }
+
+    // Claude 4.7 Series
     if (normalized.includes('opus') && (normalized.includes('4.7') || normalized.includes('4-7'))) {
       return 'claude-opus-4-7';
     }
@@ -543,15 +585,22 @@ export class TokenCounterService {
       return 'claude-opus-4-1';
     }
 
+    if (normalized === 'best' || normalized === 'opus' || normalized === 'opusplan') {
+      return 'claude-opus-5';
+    }
+    if (normalized === 'fable') {
+      return 'claude-fable-5';
+    }
+
     // Generic family detection (fallback - MUST match backend)
     if (normalized.includes('haiku')) {
       return 'claude-haiku-4-5'; // Default to latest
     }
     if (normalized.includes('opus')) {
-      return 'claude-opus-4-7'; // Default to latest
+      return 'claude-opus-5'; // Default to latest
     }
     if (normalized.includes('sonnet')) {
-      return 'claude-sonnet-4-6'; // Default to latest
+      return 'claude-sonnet-5'; // Default to latest
     }
 
     // Unknown model - return original

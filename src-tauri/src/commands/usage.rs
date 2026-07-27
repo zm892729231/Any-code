@@ -84,6 +84,9 @@ struct ModelPricing {
 /// Model family enumeration for categorization
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum ModelFamily {
+    Fable5,   // Claude 5 Fable
+    Mythos5,  // Claude 5 Mythos
+    Opus5,    // Claude 5 Opus
     Opus48,   // Claude 4.8 Opus
     Sonnet5,  // Claude 5 Sonnet
     Opus47,   // Claude 4.7 Opus
@@ -100,6 +103,18 @@ impl ModelPricing {
     /// Get pricing for a specific model family
     const fn for_family(family: ModelFamily) -> Self {
         match family {
+            ModelFamily::Fable5 | ModelFamily::Mythos5 => ModelPricing {
+                input: 10.0,
+                output: 50.0,
+                cache_write: 12.50,
+                cache_read: 1.0,
+            },
+            ModelFamily::Opus5 => ModelPricing {
+                input: 5.0,
+                output: 25.0,
+                cache_write: 6.25,
+                cache_read: 0.50,
+            },
             ModelFamily::Opus48 => ModelPricing {
                 input: 5.0,
                 output: 25.0,
@@ -190,6 +205,15 @@ fn parse_model_family(model: &str) -> ModelFamily {
     // Priority-based matching (order matters!)
     // Check for specific model families in order from most to least specific
 
+    if normalized.contains("fable") {
+        return ModelFamily::Fable5;
+    }
+    if normalized.contains("mythos") {
+        return ModelFamily::Mythos5;
+    }
+    if normalized.contains("opus-5") || normalized.contains("opus_5") {
+        return ModelFamily::Opus5;
+    }
     if normalized.contains("opus") && (normalized.contains("4.8") || normalized.contains("4-8")) {
         return ModelFamily::Opus48;
     }
@@ -234,7 +258,7 @@ fn parse_model_family(model: &str) -> ModelFamily {
         return ModelFamily::Haiku45; // Default to latest Haiku
     }
     if normalized.contains("opus") {
-        return ModelFamily::Opus48; // 默认使用最新 Opus
+        return ModelFamily::Opus5; // 默认使用最新 Opus
     }
     if normalized.contains("sonnet") {
         return ModelFamily::Sonnet5; // 默认使用最新 Sonnet

@@ -3,7 +3,7 @@ import { AnimatePresence } from "framer-motion";
 import { useTranslation } from "react-i18next";
 import { ArrowDown, LoaderCircle, Sparkles } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { FloatingPromptInputProps, FloatingPromptInputRef, ThinkingMode, ThinkingEffort, ModelType, ModelConfig } from "./types";
+import { FloatingPromptInputProps, FloatingPromptInputRef, ThinkingMode, ThinkingEffort, ModelType, ModelConfig, isClaudeModelType } from "./types";
 import { getModels } from "./constants";
 import { MODEL_NAMES_UPDATED_EVENT } from "@/lib/modelNameParser";
 import { useImageHandling } from "./hooks/useImageHandling";
@@ -66,6 +66,19 @@ const FloatingPromptInputInner = (
     if (!modelStr) return null;
 
     const lowerModel = modelStr.toLowerCase();
+    if (isClaudeModelType(lowerModel)) return lowerModel;
+
+    if (lowerModel.includes("mythos-5") || lowerModel.includes("mythos_5")) return "claude-mythos-5";
+    if (lowerModel.includes("fable-5") || lowerModel.includes("fable_5")) return "claude-fable-5";
+    if (lowerModel.includes("opus-5") || lowerModel.includes("opus_5")) return "claude-opus-5";
+    if (lowerModel.includes("opus") && (lowerModel.includes("4.8") || lowerModel.includes("4-8"))) return "claude-opus-4-8";
+    if (lowerModel.includes("opus") && (lowerModel.includes("4.7") || lowerModel.includes("4-7"))) return "claude-opus-4-7";
+    if (lowerModel.includes("opus") && (lowerModel.includes("4.6") || lowerModel.includes("4-6"))) return "claude-opus-4-6";
+    if (lowerModel.includes("opus") && (lowerModel.includes("4.5") || lowerModel.includes("4-5"))) return "claude-opus-4-5";
+    if (lowerModel.includes("sonnet-5") || lowerModel.includes("sonnet_5")) return "claude-sonnet-5";
+    if (lowerModel.includes("sonnet") && (lowerModel.includes("4.6") || lowerModel.includes("4-6"))) return "claude-sonnet-4-6";
+    if (lowerModel.includes("sonnet") && (lowerModel.includes("4.5") || lowerModel.includes("4-5"))) return "claude-sonnet-4-5";
+    if (lowerModel.includes("haiku") && (lowerModel.includes("4.5") || lowerModel.includes("4-5"))) return "claude-haiku-4-5";
     if (lowerModel.includes("opus") && lowerModel.includes("1m")) return "opus1m";
     if (lowerModel.includes("opus")) return "opus";
     if (lowerModel.includes("sonnet") && lowerModel.includes("1m")) return "sonnet1m";
@@ -384,8 +397,7 @@ const FloatingPromptInputInner = (
                              envVars.ANTHROPIC_DEFAULT_OPUS_MODEL;
 
           if (customModel && typeof customModel === 'string') {
-            // Check if it's a built-in model ID (sonnet, opus, sonnet1m)
-            const isBuiltInModel = ['sonnet', 'opus', 'sonnet1m', 'opus1m'].includes(customModel.toLowerCase());
+            const isBuiltInModel = isClaudeModelType(customModel.toLowerCase());
 
             if (!isBuiltInModel) {
               // This is a custom model - add it to the list

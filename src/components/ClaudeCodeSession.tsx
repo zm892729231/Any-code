@@ -12,6 +12,7 @@ import { api, type Session, type Project } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { type UnlistenFn } from "@tauri-apps/api/event";
 import { FloatingPromptInput, type FloatingPromptInputRef, type ModelType } from "./FloatingPromptInput";
+import { getModelDisplayName } from "./FloatingPromptInput/constants";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { RevertPromptPicker } from "./RevertPromptPicker";
 import { PromptNavigator } from "./PromptNavigator";
@@ -1239,7 +1240,7 @@ const ClaudeCodeSessionInner: React.FC<ClaudeCodeSessionProps> = ({
                       <div className="flex items-center gap-2 mb-1">
                         <span className="text-xs font-medium text-muted-foreground">#{index + 1}</span>
                         <span className="text-xs px-1.5 py-0.5 bg-primary/10 text-primary rounded">
-                          {queuedPrompt.model === "opus1m" ? "Opus 1M" : queuedPrompt.model === "opus" ? "Opus" : queuedPrompt.model === "sonnet1m" ? "Sonnet 1M" : "Sonnet"}
+                          {getModelDisplayName(queuedPrompt.model)}
                         </span>
                       </div>
                       <p className="text-sm line-clamp-2 break-words">{queuedPrompt.prompt}</p>

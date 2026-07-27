@@ -1,5 +1,5 @@
-import { Zap, Brain, Sparkles, Crown } from "lucide-react";
-import { ModelConfig, ThinkingModeConfig } from "./types";
+import { Zap, Brain, Sparkles, Crown, Gauge, Layers, ShieldAlert } from "lucide-react";
+import { ModelConfig, ModelType, ThinkingModeConfig } from "./types";
 import { getCachedModelNames } from "@/lib/modelNameParser";
 
 /**
@@ -9,7 +9,7 @@ import { getCachedModelNames } from "@/lib/modelNameParser";
  */
 const DEFAULT_MODEL_NAMES: Record<string, string> = {
   sonnet: "Claude Sonnet 5",
-  opus: "Claude Opus 4.8",
+  opus: "Claude Opus 5",
 };
 
 /**
@@ -32,28 +32,128 @@ export function getModels(): ModelConfig[] {
     {
       id: "sonnet",
       name: sonnetName,
-      description: "Fast and efficient for most coding tasks",
+      description: "Latest Sonnet alias for daily coding tasks",
       icon: <Zap className="h-4 w-4" />
-    },
-    {
-      id: "sonnet1m",
-      name: sonnet1mName,
-      description: "Sonnet with 1 million token context",
-      icon: <Brain className="h-4 w-4" />
     },
     {
       id: "opus",
       name: opusName,
-      description: "Most capable model with advanced reasoning & coding",
+      description: "Latest Opus alias for complex reasoning tasks",
       icon: <Sparkles className="h-4 w-4" />
+    },
+    {
+      id: "fable",
+      name: "Claude Fable 5",
+      description: "Most capable alias; requires account availability and is unavailable with ZDR",
+      icon: <Crown className="h-4 w-4" />
+    },
+    {
+      id: "best",
+      name: "Claude Best",
+      description: "Uses Fable 5 when available, otherwise the latest Opus model",
+      icon: <Sparkles className="h-4 w-4" />
+    },
+    {
+      id: "haiku",
+      name: "Claude Haiku 4.5",
+      description: "Latest Haiku alias for fast and efficient tasks",
+      icon: <Gauge className="h-4 w-4" />
+    },
+    {
+      id: "opusplan",
+      name: "Claude Opus Plan",
+      description: "Uses Opus for planning and Sonnet for execution",
+      icon: <Layers className="h-4 w-4" />
+    },
+    {
+      id: "sonnet1m",
+      name: sonnet1mName,
+      description: "Explicit 1M Sonnet alias for compatible gateways",
+      icon: <Brain className="h-4 w-4" />
     },
     {
       id: "opus1m",
       name: opus1mName,
-      description: "Opus with 1 million token context",
+      description: "Explicit 1M Opus alias for compatible gateways",
       icon: <Crown className="h-4 w-4" />
+    },
+    {
+      id: "claude-fable-5",
+      name: "Claude Fable 5 (pinned)",
+      description: "Pinned Fable 5 API model; requires account availability and is unavailable with ZDR",
+      icon: <Crown className="h-4 w-4" />
+    },
+    {
+      id: "claude-opus-5",
+      name: "Claude Opus 5 (pinned)",
+      description: "Pinned 1M-context model for complex agentic coding",
+      icon: <Sparkles className="h-4 w-4" />
+    },
+    {
+      id: "claude-sonnet-5",
+      name: "Claude Sonnet 5 (pinned)",
+      description: "Pinned 1M-context model for balanced speed and intelligence",
+      icon: <Zap className="h-4 w-4" />
+    },
+    {
+      id: "claude-opus-4-8",
+      name: "Claude Opus 4.8 (pinned)",
+      description: "Pinned 1M-context Opus 4.8 model",
+      icon: <Sparkles className="h-4 w-4" />
+    },
+    {
+      id: "claude-opus-4-7",
+      name: "Claude Opus 4.7 (pinned)",
+      description: "Pinned 1M-context Opus 4.7 model",
+      icon: <Sparkles className="h-4 w-4" />
+    },
+    {
+      id: "claude-opus-4-6",
+      name: "Claude Opus 4.6 (pinned)",
+      description: "Pinned 1M-context Opus 4.6 model",
+      icon: <Sparkles className="h-4 w-4" />
+    },
+    {
+      id: "claude-sonnet-4-6",
+      name: "Claude Sonnet 4.6 (pinned)",
+      description: "Pinned 1M-context Sonnet 4.6 model",
+      icon: <Zap className="h-4 w-4" />
+    },
+    {
+      id: "claude-opus-4-5",
+      name: "Claude Opus 4.5 (pinned)",
+      description: "Pinned Opus 4.5 model with a 200K context window",
+      icon: <Sparkles className="h-4 w-4" />
+    },
+    {
+      id: "claude-sonnet-4-5",
+      name: "Claude Sonnet 4.5 (pinned)",
+      description: "Pinned Sonnet 4.5 model with a 200K context window",
+      icon: <Zap className="h-4 w-4" />
+    },
+    {
+      id: "claude-haiku-4-5",
+      name: "Claude Haiku 4.5 (pinned)",
+      description: "Pinned fast model with a 200K context window",
+      icon: <Gauge className="h-4 w-4" />
+    },
+    {
+      id: "claude-mythos-5",
+      name: "Claude Mythos 5 (restricted)",
+      description: "Project Glasswing only; requires explicit Anthropic approval",
+      icon: <ShieldAlert className="h-4 w-4" />
+    },
+    {
+      id: "default",
+      name: "Claude Default",
+      description: "Clears the override and uses the account or organization recommendation",
+      icon: <Gauge className="h-4 w-4" />
     }
   ];
+}
+
+export function getModelDisplayName(model: ModelType): string {
+  return getModels().find((entry) => entry.id === model)?.name || model;
 }
 
 /**

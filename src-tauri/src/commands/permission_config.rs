@@ -174,10 +174,20 @@ pub fn build_execution_args(config: &ClaudeExecutionConfig, model: &str) -> Vec<
         args.push(max_tokens.to_string());
     }
 
-    // 添加thinking token限制（Extended Thinking 功能）
-    // 🔥 修复：使用官方标准的参数名称: --max-thinking-tokens (短横线分隔,不是驼峰)
-    // 参考: https://docs.anthropic.com/en/docs/build-with-claude/extended-thinking
-    if let Some(max_thinking_tokens) = config.max_thinking_tokens {
+    // Claude 5 与 Opus 4.8 使用自适应推理，不接受旧式手动 thinking token 预算。
+    let uses_adaptive_thinking = matches!(
+        model,
+        "default" | "best" | "fable" | "sonnet" | "opus" | "opusplan" | "sonnet[1m]" | "opus[1m]"
+    ) || model.contains("fable-5")
+        || model.contains("mythos-5")
+        || model.contains("opus-5")
+        || model.contains("sonnet-5")
+        || model.contains("opus-4-8");
+
+    if let Some(max_thinking_tokens) = config
+        .max_thinking_tokens
+        .filter(|_| !uses_adaptive_thinking)
+    {
         args.push("--max-thinking-tokens".to_string());
         args.push(max_thinking_tokens.to_string());
     }
