@@ -9,6 +9,22 @@
 [![React](https://img.shields.io/badge/React-18-61DAFB?style=flat-square&logo=react)](https://react.dev/)
 [![Rust](https://img.shields.io/badge/Rust-Latest-orange?style=flat-square&logo=rust)](https://rust-lang.org/)
 
+<div align="center">
+
+## AI 中转服务
+
+### [api.mzhu.fun](https://api.mzhu.fun)
+
+稳定的 AI 模型中转入口，按实际用量充值，适合持续使用 Any Code、Claude Code、Codex 与 Gemini 的开发工作流。
+
+| 稳定接入 | 随用随充 | 安装与配置 |
+| :---: | :---: | :---: |
+| 面向日常开发的稳定服务 | 按需充值，灵活控制成本 | 提供安装包下载与使用教程 |
+
+[进入中转站](https://api.mzhu.fun) · [下载最新安装包](https://github.com/zm892729231/Any-code/releases/latest) · [查看安装说明](#安装方式)
+
+</div>
+
 ---
 
 ## 📖 简介
