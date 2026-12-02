@@ -5,6 +5,7 @@ import { Card } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { api, type UsageStats, type ProjectUsage } from "@/lib/api";
+import { parseModelDisplayName, formatCodexModelName, formatGeminiModelName } from "@/lib/modelNameParser";
 import type { CodexUsageStats, GeminiUsageStats, EngineType, ModelUsage } from "@/types/usage";
 import { ENGINE_COLORS, ENGINE_LABELS } from "@/types/usage";
 import { ClaudeIcon } from "@/components/icons/ClaudeIcon";
@@ -84,8 +85,19 @@ export const UsageDashboard: React.FC<UsageDashboardProps> = ({ onBack }) => {
       "claude-4-sonnet": "Sonnet 4",
       "claude-3.5-sonnet": "Sonnet 3.5",
       "claude-3-opus": "Opus 3",
+      "auto": "Auto",
     };
-    return modelMap[model] || model;
+    if (modelMap[model]) return modelMap[model];
+    const claudeName = parseModelDisplayName(model);
+    if (claudeName) return claudeName;
+    const lower = model.toLowerCase();
+    if (lower.startsWith("gpt-") || lower.startsWith("o3-") || lower.startsWith("o4-") || lower.startsWith("codex-")) {
+      return formatCodexModelName(model);
+    }
+    if (lower.startsWith("gemini-")) {
+      return formatGeminiModelName(model);
+    }
+    return model;
   }, []);
 
   // Function to get cached data or null

@@ -4,8 +4,10 @@
 use chrono::{DateTime, Local, NaiveDate};
 use serde::{Deserialize, Serialize};
 use serde_json;
+use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 use std::fs;
+use std::io::{BufRead, BufReader};
 use std::path::PathBuf;
 use tauri::command;
 
@@ -69,7 +71,7 @@ pub struct ProjectUsage {
 // ============================================================================
 // Claude Model Pricing - Single Source of Truth
 // Source: https://platform.claude.com/docs/en/about-claude/pricing
-// Last Updated: July 2026
+// Last Updated: December 2026
 // ============================================================================
 
 /// Model pricing structure (prices per million tokens)
@@ -84,6 +86,12 @@ struct ModelPricing {
 /// Model family enumeration for categorization
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum ModelFamily {
+    Fable52,  // Claude 5.2 Fable
+    Mythos52, // Claude 5.2 Mythos
+    Opus55,   // Claude 5.5 Opus
+    Sonnet55, // Claude 5.5 Sonnet
+    Haiku55,  // Claude 5.5 Haiku
+    Fable51,  // Claude 5.1 Fable
     Fable5,   // Claude 5 Fable
     Mythos5,  // Claude 5 Mythos
     Opus5,    // Claude 5 Opus
@@ -103,6 +111,36 @@ impl ModelPricing {
     /// Get pricing for a specific model family
     const fn for_family(family: ModelFamily) -> Self {
         match family {
+            ModelFamily::Fable52 | ModelFamily::Mythos52 => ModelPricing {
+                input: 8.0,
+                output: 40.0,
+                cache_write: 10.0,
+                cache_read: 0.20,
+            },
+            ModelFamily::Opus55 => ModelPricing {
+                input: 4.0,
+                output: 20.0,
+                cache_write: 5.0,
+                cache_read: 0.20,
+            },
+            ModelFamily::Sonnet55 => ModelPricing {
+                input: 2.0,
+                output: 10.0,
+                cache_write: 2.50,
+                cache_read: 0.10,
+            },
+            ModelFamily::Haiku55 => ModelPricing {
+                input: 0.10,
+                output: 0.50,
+                cache_write: 0.125,
+                cache_read: 0.01,
+            },
+            ModelFamily::Fable51 => ModelPricing {
+                input: 10.0,
+                output: 50.0,
+                cache_write: 12.50,
+                cache_read: 0.25,
+            },
             ModelFamily::Fable5 | ModelFamily::Mythos5 => ModelPricing {
                 input: 10.0,
                 output: 50.0,
@@ -122,12 +160,12 @@ impl ModelPricing {
                 cache_read: 0.50,
             },
             ModelFamily::Sonnet5 => ModelPricing {
-                input: 3.0,
-                output: 15.0,
-                cache_write: 3.75,
-                cache_read: 0.30,
+                input: 2.0,
+                output: 10.0,
+                cache_write: 2.50,
+                cache_read: 0.20,
             },
-            // Claude 4.7 Series (Latest - May 2026)
+            // Claude 4.7 Series
             ModelFamily::Opus47 => ModelPricing {
                 input: 5.0,
                 output: 25.0,
@@ -186,11 +224,11 @@ impl ModelPricing {
 /// Parse model name and determine its family
 ///
 /// This function handles various model name formats including:
-/// - Full names: claude-sonnet-4-5-20250929
-/// - Aliases: claude-sonnet-4-5
-/// - Short names: sonnet-4-5
-/// - Bedrock format: anthropic.claude-sonnet-4-5-20250929-v1:0
-/// - Vertex AI format: claude-sonnet-4-5@20250929
+/// - Full names: claude-sonnet-5-5, claude-sonnet-4-5-20250929
+/// - Aliases: claude-sonnet-5-5, sonnet, opus, haiku, fable
+/// - Short names: sonnet-5-5
+/// - Bedrock format: anthropic.claude-sonnet-5-5
+/// - Vertex AI format: claude-sonnet-5-5@20260928
 fn parse_model_family(model: &str) -> ModelFamily {
     // Normalize the model name (lowercase + remove common prefixes/suffixes)
     let mut normalized = model.to_lowercase();
@@ -205,13 +243,55 @@ fn parse_model_family(model: &str) -> ModelFamily {
     // Priority-based matching (order matters!)
     // Check for specific model families in order from most to least specific
 
-    if normalized.contains("fable") {
+    if normalized.contains("fable")
+        && (normalized.contains("5.2") || normalized.contains("5-2") || normalized.contains("5_2"))
+    {
+        return ModelFamily::Fable52;
+    }
+    if normalized.contains("mythos")
+        && (normalized.contains("5.2") || normalized.contains("5-2") || normalized.contains("5_2"))
+    {
+        return ModelFamily::Mythos52;
+    }
+    if normalized.contains("fable")
+        && (normalized.contains("5.1") || normalized.contains("5-1") || normalized.contains("5_1"))
+    {
+        return ModelFamily::Fable51;
+    }
+    if normalized.contains("fable-5")
+        || normalized.contains("fable_5")
+        || normalized.contains("fable5")
+    {
         return ModelFamily::Fable5;
     }
-    if normalized.contains("mythos") {
+    if normalized.contains("mythos-5")
+        || normalized.contains("mythos_5")
+        || normalized.contains("mythos5")
+    {
         return ModelFamily::Mythos5;
     }
-    if normalized.contains("opus-5") || normalized.contains("opus_5") {
+    if normalized.contains("fable") {
+        return ModelFamily::Fable52;
+    }
+    if normalized.contains("mythos") {
+        return ModelFamily::Mythos52;
+    }
+    if normalized.contains("opus")
+        && (normalized.contains("5.5") || normalized.contains("5-5") || normalized.contains("5_5"))
+    {
+        return ModelFamily::Opus55;
+    }
+    if normalized.contains("sonnet")
+        && (normalized.contains("5.5") || normalized.contains("5-5") || normalized.contains("5_5"))
+    {
+        return ModelFamily::Sonnet55;
+    }
+    if normalized.contains("haiku")
+        && (normalized.contains("5.5") || normalized.contains("5-5") || normalized.contains("5_5"))
+    {
+        return ModelFamily::Haiku55;
+    }
+    if normalized.contains("opus-5") || normalized.contains("opus_5") || normalized.contains("opus5") {
         return ModelFamily::Opus5;
     }
     if normalized.contains("opus") && (normalized.contains("4.8") || normalized.contains("4-8")) {
@@ -224,7 +304,7 @@ fn parse_model_family(model: &str) -> ModelFamily {
         return ModelFamily::Sonnet5;
     }
 
-    // Claude 4.7 Series (Latest)
+    // Claude 4.7 Series
     if normalized.contains("opus") && (normalized.contains("4.7") || normalized.contains("4-7")) {
         return ModelFamily::Opus47;
     }
@@ -237,7 +317,7 @@ fn parse_model_family(model: &str) -> ModelFamily {
         return ModelFamily::Sonnet46;
     }
 
-    // Claude 4.5 Series (Latest)
+    // Claude 4.5 Series
     if normalized.contains("opus") && (normalized.contains("4.5") || normalized.contains("4-5")) {
         return ModelFamily::Opus45;
     }
@@ -253,15 +333,15 @@ fn parse_model_family(model: &str) -> ModelFamily {
         return ModelFamily::Opus41;
     }
 
-    // Generic family detection (fallback)
+    // Generic family detection (fallback - MUST match frontend)
     if normalized.contains("haiku") {
-        return ModelFamily::Haiku45; // Default to latest Haiku
+        return ModelFamily::Haiku55;
     }
-    if normalized.contains("opus") {
-        return ModelFamily::Opus5; // 默认使用最新 Opus
+    if normalized == "best" || normalized == "opusplan" || normalized.contains("opus") {
+        return ModelFamily::Opus55;
     }
     if normalized.contains("sonnet") {
-        return ModelFamily::Sonnet5; // 默认使用最新 Sonnet
+        return ModelFamily::Sonnet55;
     }
 
     ModelFamily::Unknown
@@ -306,7 +386,19 @@ fn calculate_cost(model: &str, usage: &UsageData) -> f64 {
 
     // Parse model and get pricing
     let family = parse_model_family(model);
-    let pricing = ModelPricing::for_family(family);
+    let mut pricing = ModelPricing::for_family(family);
+
+    // Claude Haiku 5.5 uses higher pricing tier when total prompt length exceeds 100K tokens
+    if family == ModelFamily::Haiku55
+        && (input_tokens + cache_creation_tokens + cache_read_tokens) > 100_000.0
+    {
+        pricing = ModelPricing {
+            input: 0.50,
+            output: 2.50,
+            cache_write: 0.625,
+            cache_read: 0.05,
+        };
+    }
 
     // Log unrecognized models for debugging
     if family == ModelFamily::Unknown {
@@ -416,25 +508,42 @@ fn parse_jsonl_file(
     entries
 }
 
+#[derive(Debug, Deserialize)]
+struct TimestampLine<'a> {
+    #[serde(borrow)]
+    timestamp: Option<Cow<'a, str>>,
+}
+
 fn get_earliest_timestamp(path: &PathBuf) -> Option<String> {
-    if let Ok(content) = fs::read_to_string(path) {
-        let mut earliest_timestamp: Option<String> = None;
-        for line in content.lines() {
-            if let Ok(json_value) = serde_json::from_str::<serde_json::Value>(line) {
-                if let Some(timestamp_str) = json_value.get("timestamp").and_then(|v| v.as_str()) {
-                    if let Some(current_earliest) = &earliest_timestamp {
-                        if timestamp_str < current_earliest.as_str() {
+    let file = fs::File::open(path).ok()?;
+    let mut reader = BufReader::with_capacity(64 * 1024, file);
+    let mut line = String::with_capacity(1024);
+    let mut earliest_timestamp: Option<String> = None;
+
+    loop {
+        line.clear();
+        match reader.read_line(&mut line) {
+            Ok(0) | Err(_) => break,
+            Ok(_) => {
+                let trimmed = line.trim();
+                if trimmed.is_empty() {
+                    continue;
+                }
+                if let Ok(parsed) = serde_json::from_str::<TimestampLine<'_>>(trimmed) {
+                    if let Some(timestamp_str) = parsed.timestamp.as_deref() {
+                        let is_earlier = earliest_timestamp
+                            .as_deref()
+                            .map_or(true, |current| timestamp_str < current);
+                        if is_earlier {
                             earliest_timestamp = Some(timestamp_str.to_string());
                         }
-                    } else {
-                        earliest_timestamp = Some(timestamp_str.to_string());
                     }
                 }
             }
         }
-        return earliest_timestamp;
     }
-    None
+
+    earliest_timestamp
 }
 
 fn get_all_usage_entries(claude_path: &PathBuf) -> Vec<UsageEntry> {
@@ -665,22 +774,121 @@ pub fn get_usage_by_date_range(start_date: String, end_date: String) -> Result<U
             .map_err(|e| format!("Invalid end date: {}", e))
     })?;
 
-    // Filter entries by date range
+    // Filter entries by date range and retain parsed local date string to avoid reparsing RFC3339 timestamps
     // 🚀 修复时区问题：转换为本地时区后进行日期比较
-    let filtered_entries: Vec<_> = all_entries
-        .into_iter()
-        .filter(|e| {
-            if let Ok(dt) = DateTime::parse_from_rfc3339(&e.timestamp) {
-                // 先转换为本地时区，再提取日期进行比较
-                let date = dt.with_timezone(&Local).date_naive();
-                date >= start && date <= end
-            } else {
-                false
-            }
-        })
-        .collect();
+    let mut total_cost = 0.0;
+    let mut total_input_tokens = 0u64;
+    let mut total_output_tokens = 0u64;
+    let mut total_cache_creation_tokens = 0u64;
+    let mut total_cache_read_tokens = 0u64;
 
-    if filtered_entries.is_empty() {
+    let mut model_stats: HashMap<String, ModelUsage> = HashMap::new();
+    let mut daily_stats: HashMap<String, DailyUsage> = HashMap::new();
+    let mut project_stats: HashMap<String, ProjectUsage> = HashMap::new();
+    let mut unique_sessions: HashSet<String> = HashSet::new();
+    let mut cached_date_label: Option<(NaiveDate, String)> = None;
+
+    for entry in all_entries {
+        let Ok(dt) = DateTime::parse_from_rfc3339(&entry.timestamp) else {
+            continue;
+        };
+        let local_date = dt.with_timezone(&Local).date_naive();
+        if local_date < start || local_date > end {
+            continue;
+        }
+
+        let date = match &cached_date_label {
+            Some((cached_date, cached_str)) if *cached_date == local_date => cached_str.clone(),
+            _ => {
+                let formatted = local_date.format("%Y-%m-%d").to_string();
+                cached_date_label = Some((local_date, formatted.clone()));
+                formatted
+            }
+        };
+
+        let entry_total_tokens = entry.input_tokens
+            + entry.output_tokens
+            + entry.cache_creation_tokens
+            + entry.cache_read_tokens;
+
+        total_cost += entry.cost;
+        total_input_tokens += entry.input_tokens;
+        total_output_tokens += entry.output_tokens;
+        total_cache_creation_tokens += entry.cache_creation_tokens;
+        total_cache_read_tokens += entry.cache_read_tokens;
+        unique_sessions.insert(entry.session_id);
+
+        if let Some(model_stat) = model_stats.get_mut(&entry.model) {
+            model_stat.total_cost += entry.cost;
+            model_stat.input_tokens += entry.input_tokens;
+            model_stat.output_tokens += entry.output_tokens;
+            model_stat.cache_creation_tokens += entry.cache_creation_tokens;
+            model_stat.cache_read_tokens += entry.cache_read_tokens;
+            model_stat.total_tokens = model_stat.input_tokens + model_stat.output_tokens;
+            model_stat.session_count += 1;
+        } else {
+            model_stats.insert(
+                entry.model.clone(),
+                ModelUsage {
+                    model: entry.model.clone(),
+                    total_cost: entry.cost,
+                    total_tokens: entry.input_tokens + entry.output_tokens,
+                    input_tokens: entry.input_tokens,
+                    output_tokens: entry.output_tokens,
+                    cache_creation_tokens: entry.cache_creation_tokens,
+                    cache_read_tokens: entry.cache_read_tokens,
+                    session_count: 1,
+                },
+            );
+        }
+
+        if let Some(daily_stat) = daily_stats.get_mut(&date) {
+            daily_stat.total_cost += entry.cost;
+            daily_stat.total_tokens += entry_total_tokens;
+            if !daily_stat.models_used.contains(&entry.model) {
+                daily_stat.models_used.push(entry.model.clone());
+            }
+        } else {
+            daily_stats.insert(
+                date.clone(),
+                DailyUsage {
+                    date,
+                    total_cost: entry.cost,
+                    total_tokens: entry_total_tokens,
+                    models_used: vec![entry.model.clone()],
+                },
+            );
+        }
+
+        if let Some(project_stat) = project_stats.get_mut(&entry.project_path) {
+            project_stat.total_cost += entry.cost;
+            project_stat.total_tokens += entry_total_tokens;
+            project_stat.session_count += 1;
+            if entry.timestamp > project_stat.last_used {
+                project_stat.last_used = entry.timestamp;
+            }
+        } else {
+            let project_name = entry
+                .project_path
+                .split('/')
+                .last()
+                .unwrap_or(&entry.project_path)
+                .to_string();
+            project_stats.insert(
+                entry.project_path.clone(),
+                ProjectUsage {
+                    project_path: entry.project_path,
+                    project_name,
+                    total_cost: entry.cost,
+                    total_tokens: entry_total_tokens,
+                    session_count: 1,
+                    last_used: entry.timestamp,
+                },
+            );
+        }
+    }
+
+    if unique_sessions.is_empty() {
         return Ok(UsageStats {
             total_cost: 0.0,
             total_tokens: 0,
@@ -694,105 +902,6 @@ pub fn get_usage_by_date_range(start_date: String, end_date: String) -> Result<U
             by_project: vec![],
         });
     }
-
-    // Calculate aggregated stats from filtered entries
-    let mut total_cost = 0.0;
-    let mut total_input_tokens = 0u64;
-    let mut total_output_tokens = 0u64;
-    let mut total_cache_creation_tokens = 0u64;
-    let mut total_cache_read_tokens = 0u64;
-
-    let mut model_stats: HashMap<String, ModelUsage> = HashMap::new();
-    let mut daily_stats: HashMap<String, DailyUsage> = HashMap::new();
-    let mut project_stats: HashMap<String, ProjectUsage> = HashMap::new();
-
-    for entry in &filtered_entries {
-        // Update totals
-        total_cost += entry.cost;
-        total_input_tokens += entry.input_tokens;
-        total_output_tokens += entry.output_tokens;
-        total_cache_creation_tokens += entry.cache_creation_tokens;
-        total_cache_read_tokens += entry.cache_read_tokens;
-
-        // Update model stats
-        let model_stat = model_stats
-            .entry(entry.model.clone())
-            .or_insert(ModelUsage {
-                model: entry.model.clone(),
-                total_cost: 0.0,
-                total_tokens: 0,
-                input_tokens: 0,
-                output_tokens: 0,
-                cache_creation_tokens: 0,
-                cache_read_tokens: 0,
-                session_count: 0,
-            });
-        model_stat.total_cost += entry.cost;
-        model_stat.input_tokens += entry.input_tokens;
-        model_stat.output_tokens += entry.output_tokens;
-        model_stat.cache_creation_tokens += entry.cache_creation_tokens;
-        model_stat.cache_read_tokens += entry.cache_read_tokens;
-        model_stat.total_tokens = model_stat.input_tokens + model_stat.output_tokens;
-        model_stat.session_count += 1;
-
-        // Update daily stats
-        // 🚀 修复时区问题：使用本地日期而不是 UTC 日期
-        let date = if let Ok(dt) = DateTime::parse_from_rfc3339(&entry.timestamp) {
-            // 转换为本地时间后提取日期
-            dt.with_timezone(&Local).format("%Y-%m-%d").to_string()
-        } else {
-            // 降级：直接从字符串提取（可能不准确）
-            entry
-                .timestamp
-                .split('T')
-                .next()
-                .unwrap_or(&entry.timestamp)
-                .to_string()
-        };
-        let daily_stat = daily_stats.entry(date.clone()).or_insert(DailyUsage {
-            date,
-            total_cost: 0.0,
-            total_tokens: 0,
-            models_used: vec![],
-        });
-        daily_stat.total_cost += entry.cost;
-        daily_stat.total_tokens += entry.input_tokens
-            + entry.output_tokens
-            + entry.cache_creation_tokens
-            + entry.cache_read_tokens;
-        if !daily_stat.models_used.contains(&entry.model) {
-            daily_stat.models_used.push(entry.model.clone());
-        }
-
-        // Update project stats
-        let project_stat =
-            project_stats
-                .entry(entry.project_path.clone())
-                .or_insert(ProjectUsage {
-                    project_path: entry.project_path.clone(),
-                    project_name: entry
-                        .project_path
-                        .split('/')
-                        .last()
-                        .unwrap_or(&entry.project_path)
-                        .to_string(),
-                    total_cost: 0.0,
-                    total_tokens: 0,
-                    session_count: 0,
-                    last_used: entry.timestamp.clone(),
-                });
-        project_stat.total_cost += entry.cost;
-        project_stat.total_tokens += entry.input_tokens
-            + entry.output_tokens
-            + entry.cache_creation_tokens
-            + entry.cache_read_tokens;
-        project_stat.session_count += 1;
-        if entry.timestamp > project_stat.last_used {
-            project_stat.last_used = entry.timestamp.clone();
-        }
-    }
-
-    let unique_sessions: HashSet<_> = filtered_entries.iter().map(|e| &e.session_id).collect();
 
     let mut by_model: Vec<ModelUsage> = model_stats.into_values().collect();
     by_model.sort_by(|a, b| b.total_cost.partial_cmp(&a.total_cost).unwrap());
@@ -894,4 +1003,50 @@ pub fn get_session_stats(
     }
 
     Ok(by_session)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{calculate_cost, parse_model_family, ModelFamily, ModelPricing, UsageData};
+
+    #[test]
+    fn parses_latest_claude_models_and_aliases() {
+        assert_eq!(parse_model_family("claude-fable-5-2"), ModelFamily::Fable52);
+        assert_eq!(parse_model_family("fable"), ModelFamily::Fable52);
+        assert_eq!(parse_model_family("claude-mythos-5-2"), ModelFamily::Mythos52);
+        assert_eq!(parse_model_family("claude-opus-5-5"), ModelFamily::Opus55);
+        assert_eq!(parse_model_family("opus"), ModelFamily::Opus55);
+        assert_eq!(parse_model_family("claude-sonnet-5-5"), ModelFamily::Sonnet55);
+        assert_eq!(parse_model_family("sonnet"), ModelFamily::Sonnet55);
+        assert_eq!(parse_model_family("claude-haiku-5-5"), ModelFamily::Haiku55);
+        assert_eq!(parse_model_family("haiku"), ModelFamily::Haiku55);
+        assert_eq!(parse_model_family("claude-fable-5-1"), ModelFamily::Fable51);
+        assert_eq!(parse_model_family("claude-fable-5"), ModelFamily::Fable5);
+        assert_eq!(parse_model_family("claude-opus-5"), ModelFamily::Opus5);
+        assert_eq!(parse_model_family("claude-sonnet-5"), ModelFamily::Sonnet5);
+        assert_eq!(parse_model_family("claude-haiku-4-5-20251001"), ModelFamily::Haiku45);
+    }
+
+    #[test]
+    fn haiku_55_applies_tiered_pricing_over_100k() {
+        let base_pricing = ModelPricing::for_family(ModelFamily::Haiku55);
+        assert!((base_pricing.input - 0.10).abs() < f64::EPSILON);
+
+        let small_usage = UsageData {
+            input_tokens: Some(50_000),
+            output_tokens: Some(1_000),
+            cache_creation_input_tokens: Some(0),
+            cache_read_input_tokens: Some(0),
+        };
+        let large_usage = UsageData {
+            input_tokens: Some(150_000),
+            output_tokens: Some(1_000),
+            cache_creation_input_tokens: Some(0),
+            cache_read_input_tokens: Some(0),
+        };
+        let small_cost = calculate_cost("claude-haiku-5-5", &small_usage);
+        let large_cost = calculate_cost("claude-haiku-5-5", &large_usage);
+        assert!((small_cost - 0.0055).abs() < 1e-9);
+        assert!((large_cost - 0.0775).abs() < 1e-9);
+    }
 }

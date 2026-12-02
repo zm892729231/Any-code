@@ -46,19 +46,6 @@ impl std::fmt::Display for PermissionMode {
     }
 }
 
-/// 预定义工具权限组常量
-pub const DEVELOPMENT_TOOLS: &[&str] = &["Bash", "Read", "Write", "Edit"];
-pub const SAFE_TOOLS: &[&str] = &["Read", "Search"];
-pub const ALL_TOOLS: &[&str] = &[
-    "Bash",
-    "Read",
-    "Write",
-    "Edit",
-    "WebFetch",
-    "Task",
-    "TodoWrite",
-];
-
 /// Claude执行配置结构
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ClaudeExecutionConfig {
@@ -174,14 +161,23 @@ pub fn build_execution_args(config: &ClaudeExecutionConfig, model: &str) -> Vec<
         args.push(max_tokens.to_string());
     }
 
-    // Claude 5 与 Opus 4.8 使用自适应推理，不接受旧式手动 thinking token 预算。
+    // Claude 5.5 / 5.2 / 5 与 Opus 4.8 使用自适应推理，不接受旧式手动 thinking token 预算。
     let uses_adaptive_thinking = matches!(
         model,
-        "default" | "best" | "fable" | "sonnet" | "opus" | "opusplan" | "sonnet[1m]" | "opus[1m]"
+        "default"
+            | "best"
+            | "fable"
+            | "sonnet"
+            | "opus"
+            | "haiku"
+            | "opusplan"
+            | "sonnet[1m]"
+            | "opus[1m]"
     ) || model.contains("fable-5")
         || model.contains("mythos-5")
         || model.contains("opus-5")
         || model.contains("sonnet-5")
+        || model.contains("haiku-5")
         || model.contains("opus-4-8");
 
     if let Some(max_thinking_tokens) = config
@@ -200,50 +196,6 @@ pub fn build_execution_args(config: &ClaudeExecutionConfig, model: &str) -> Vec<
 
 /// 预设权限配置
 impl ClaudePermissionConfig {
-    /// 开发模式 - 允许所有常用开发工具
-    pub fn development_mode() -> Self {
-        Self {
-            allowed_tools: DEVELOPMENT_TOOLS.iter().map(|s| s.to_string()).collect(),
-            disallowed_tools: vec![],
-            permission_mode: PermissionMode::AcceptEdits,
-            auto_approve_edits: true,
-            enable_dangerous_skip: false,
-        }
-    }
-
-    /// 安全模式 - 只允许读取操作
-    pub fn safe_mode() -> Self {
-        Self {
-            allowed_tools: SAFE_TOOLS.iter().map(|s| s.to_string()).collect(),
-            disallowed_tools: vec!["Bash".to_string(), "WebFetch".to_string()],
-            permission_mode: PermissionMode::ReadOnly,
-            auto_approve_edits: false,
-            enable_dangerous_skip: false,
-        }
-    }
-
-    /// 交互模式 - 平衡的权限设置
-    pub fn interactive_mode() -> Self {
-        Self {
-            allowed_tools: vec!["Read".to_string(), "Write".to_string(), "Edit".to_string()],
-            disallowed_tools: vec![],
-            permission_mode: PermissionMode::Interactive,
-            auto_approve_edits: false,
-            enable_dangerous_skip: false,
-        }
-    }
-
-    /// 向后兼容模式 - 保持原有的危险跳过行为
-    pub fn legacy_mode() -> Self {
-        Self {
-            allowed_tools: vec![],
-            disallowed_tools: vec![],
-            permission_mode: PermissionMode::Interactive,
-            auto_approve_edits: false,
-            enable_dangerous_skip: true,
-        }
-    }
-
     /// Plan Mode - 使用 Claude CLI 原生的 plan 权限模式
     /// Plan Mode 允许分析但禁止修改文件或执行命令
     ///
@@ -261,5 +213,36 @@ impl ClaudePermissionConfig {
             auto_approve_edits: false,
             enable_dangerous_skip: false,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{build_execution_args, ClaudeExecutionConfig};
+
+    #[test]
+    fn adaptive_thinking_models_omit_max_thinking_tokens() {
+        let mut config = ClaudeExecutionConfig::default();
+        config.max_thinking_tokens = Some(16_000);
+
+        for model in [
+            "sonnet",
+            "opus",
+            "haiku",
+            "fable",
+            "claude-sonnet-5-5",
+            "claude-opus-5-5",
+            "claude-haiku-5-5",
+            "claude-fable-5-2",
+        ] {
+            let args = build_execution_args(&config, model);
+            assert!(
+                !args.contains(&"--max-thinking-tokens".to_string()),
+                "model {model} should not pass legacy --max-thinking-tokens"
+            );
+        }
+
+        let legacy_args = build_execution_args(&config, "claude-sonnet-4-5");
+        assert!(legacy_args.contains(&"--max-thinking-tokens".to_string()));
     }
 }

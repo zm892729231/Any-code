@@ -1,12 +1,15 @@
 import * as React from "react";
+import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
 
 const TabsContext = React.createContext<{
   value: string;
   onValueChange: (value: string) => void;
+  tabsId: string;
 }>({
   value: "",
   onValueChange: () => {},
+  tabsId: "default",
 });
 
 export interface TabsProps {
@@ -45,8 +48,9 @@ const Tabs: React.FC<TabsProps> = ({
   children,
   className,
 }) => {
+  const tabsId = React.useId();
   return (
-    <TabsContext.Provider value={{ value, onValueChange }}>
+    <TabsContext.Provider value={{ value, onValueChange, tabsId }}>
       <div className={cn("w-full", className)}>{children}</div>
     </TabsContext.Provider>
   );
@@ -92,8 +96,8 @@ export interface TabsTriggerProps {
 const TabsTrigger = React.forwardRef<
   HTMLButtonElement,
   TabsTriggerProps
->(({ className, value, disabled, ...props }, ref) => {
-  const { value: selectedValue, onValueChange } = React.useContext(TabsContext);
+>(({ className, value, disabled, children, ...props }, ref) => {
+  const { value: selectedValue, onValueChange, tabsId } = React.useContext(TabsContext);
   const isSelected = selectedValue === value;
 
   return (
@@ -105,18 +109,26 @@ const TabsTrigger = React.forwardRef<
       disabled={disabled}
       onClick={() => onValueChange(value)}
       className={cn(
-        "inline-flex items-center justify-center whitespace-nowrap rounded-md px-3 py-1 text-sm font-medium transition-all duration-200",
+        "relative inline-flex items-center justify-center whitespace-nowrap rounded-md px-3 py-1 text-sm font-medium transition-colors duration-150",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
         "disabled:pointer-events-none disabled:opacity-50",
+        isSelected ? "text-foreground" : "text-muted-foreground hover:text-foreground",
         className
       )}
-      style={{
-        backgroundColor: isSelected ? "var(--color-background)" : "transparent",
-        color: isSelected ? "var(--color-foreground)" : "inherit",
-        boxShadow: isSelected ? "0 1px 2px rgba(0,0,0,0.1)" : "none"
-      }}
       {...props}
-    />
+    >
+      {isSelected && (
+        <motion.span
+          layoutId={`tabs-active-pill-${tabsId}`}
+          aria-hidden="true"
+          transition={{ type: "spring", stiffness: 520, damping: 38, mass: 0.75 }}
+          className="absolute inset-0 rounded-[inherit] bg-background shadow-xs pointer-events-none"
+        />
+      )}
+      <span className="relative z-10 inline-flex items-center justify-center [gap:inherit]">
+        {children}
+      </span>
+    </button>
   );
 });
 

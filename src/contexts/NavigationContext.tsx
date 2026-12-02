@@ -14,7 +14,6 @@ interface NavigationContextType {
   navigateTo: (view: View, params?: Record<string, any>) => void;
   goBack: () => void;
   canGoBack: boolean;
-  setNavigationInterceptor: (interceptor: ((nextView: View) => boolean) | null) => void;
 }
 
 const NavigationContext = createContext<NavigationContextType | undefined>(undefined);
@@ -25,15 +24,8 @@ export const NavigationProvider: React.FC<{ children: ReactNode }> = ({ children
   // Initialize history with the default view and empty params
   const [history, setHistory] = useState<HistoryItem[]>([{ view: "projects", params: {} }]);
   const [previousView, setPreviousView] = useState<View | null>(null);
-  const [navigationInterceptor, setNavigationInterceptor] = useState<((nextView: View) => boolean) | null>(null);
 
   const navigateTo = useCallback((newView: View, params?: Record<string, any>) => {
-    // Check interceptor
-    if (navigationInterceptor) {
-      const shouldProceed = navigationInterceptor(newView);
-      if (!shouldProceed) return;
-    }
-
     const newParams = params || {};
 
     // If staying on same view but params change, we still update
@@ -51,7 +43,7 @@ export const NavigationProvider: React.FC<{ children: ReactNode }> = ({ children
       }
       return prev;
     });
-  }, [currentView, viewParams, navigationInterceptor]);
+  }, [currentView, viewParams]);
 
   const goBack = useCallback(() => {
     if (history.length > 1) {
@@ -59,11 +51,6 @@ export const NavigationProvider: React.FC<{ children: ReactNode }> = ({ children
       newHistory.pop(); // Remove current
       
       const prevItem = newHistory[newHistory.length - 1]; // Target item
-      
-      if (navigationInterceptor) {
-        const shouldProceed = navigationInterceptor(prevItem.view);
-        if (!shouldProceed) return;
-      }
 
       setHistory(newHistory);
       setCurrentView(prevItem.view);
@@ -76,14 +63,10 @@ export const NavigationProvider: React.FC<{ children: ReactNode }> = ({ children
       setPreviousView(currentView); 
     } else {
       // Fallback if history is empty (shouldn't happen with init state)
-      if (navigationInterceptor) {
-        const shouldProceed = navigationInterceptor("projects");
-        if (!shouldProceed) return;
-      }
       setCurrentView("projects");
       setViewParams({});
     }
-  }, [history, navigationInterceptor, currentView]);
+  }, [history, currentView]);
 
   return (
     <NavigationContext.Provider value={{
@@ -94,7 +77,6 @@ export const NavigationProvider: React.FC<{ children: ReactNode }> = ({ children
       navigateTo,
       goBack,
       canGoBack: history.length > 1,
-      setNavigationInterceptor
     }}>
       {children}
     </NavigationContext.Provider>

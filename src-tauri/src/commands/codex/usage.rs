@@ -9,6 +9,7 @@
  */
 use chrono::NaiveDate;
 use serde::{Deserialize, Serialize};
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader};
 use std::path::PathBuf;
@@ -95,6 +96,97 @@ struct ModelPricing {
 
 fn get_codex_pricing(model: &str) -> ModelPricing {
     let normalized = model.to_lowercase();
+
+    // GPT-6.2 Astra (flagship reasoning - Nov 2026)
+    if normalized.contains("6.2-astra") || normalized.contains("6_2_astra") {
+        return ModelPricing {
+            input: 8.00,
+            output: 40.00,
+            cache_read: 0.40,
+        };
+    }
+
+    // GPT-6.2 Sol (everyday coding flagship - Nov 2026)
+    if normalized.contains("6.2-sol") || normalized.contains("6_2_sol") {
+        return ModelPricing {
+            input: 2.00,
+            output: 10.00,
+            cache_read: 0.10,
+        };
+    }
+
+    // GPT-6.1 Sol
+    if normalized.contains("6.1-sol") || normalized.contains("6_1_sol") {
+        return ModelPricing {
+            input: 2.00,
+            output: 10.00,
+            cache_read: 0.10,
+        };
+    }
+
+    // GPT-6.1 Terra
+    if normalized.contains("6.1-terra") || normalized.contains("6_1_terra") {
+        return ModelPricing {
+            input: 0.50,
+            output: 2.50,
+            cache_read: 0.025,
+        };
+    }
+
+    // GPT-6 Astra (initial release)
+    if normalized.contains("gpt-6-astra")
+        || normalized.contains("gpt_6_astra")
+        || normalized.contains("6.1-astra")
+        || normalized.contains("6_1_astra")
+    {
+        return ModelPricing {
+            input: 10.00,
+            output: 50.00,
+            cache_read: 1.00,
+        };
+    }
+
+    // GPT-6 Sol
+    if normalized.contains("gpt-6-sol") || normalized.contains("gpt_6_sol") {
+        return ModelPricing {
+            input: 2.00,
+            output: 10.00,
+            cache_read: 0.10,
+        };
+    }
+
+    // GPT-6 Terra
+    if normalized.contains("gpt-6-terra") || normalized.contains("gpt_6_terra") {
+        return ModelPricing {
+            input: 1.00,
+            output: 5.00,
+            cache_read: 0.05,
+        };
+    }
+
+    // GPT-6 Luna (including any 6.1/6.2 luna aliases)
+    if normalized.contains("6.2-luna")
+        || normalized.contains("6_2_luna")
+        || normalized.contains("6.1-luna")
+        || normalized.contains("6_1_luna")
+        || normalized.contains("gpt-6-luna")
+        || normalized.contains("gpt_6_luna")
+    {
+        return ModelPricing {
+            input: 0.05,
+            output: 0.25,
+            cache_read: 0.005,
+        };
+    }
+
+    // Generic GPT-6 fallback
+    if normalized.contains("gpt-6") || normalized.contains("gpt6") || normalized.contains("gpt_6") {
+        return ModelPricing {
+            input: 2.00,
+            output: 10.00,
+            cache_read: 0.10,
+        };
+    }
 
     // GPT-5.6 Sol
     if normalized.contains("gpt-5.6-sol") || normalized.contains("gpt_5_6_sol") {
@@ -266,11 +358,11 @@ fn get_codex_pricing(model: &str) -> ModelPricing {
         };
     }
 
-    // 默认使用 GPT-5.6 Sol 定价
+    // 默认使用 GPT-6.2 Sol 定价
     ModelPricing {
-        input: 5.00,
-        output: 30.00,
-        cache_read: 0.50,
+        input: 2.00,
+        output: 10.00,
+        cache_read: 0.10,
     }
 }
 
@@ -328,173 +420,16 @@ fn parse_session_for_usage(path: &PathBuf) -> Option<CodexSessionUsage> {
     let mut model: String = "unknown".to_string();
     let mut first_message: Option<String> = None;
     let mut last_timestamp: Option<String> = None;
-    let mut last_total_input_tokens: Option<u64> = None;
-    let mut last_total_output_tokens: Option<u64> = None;
-    let mut last_total_cached_tokens: Option<u64> = None;
 
-    // Parse all lines to extract usage data
-    for line_result in lines {
-        if let Ok(line) = line_result {
-            if let Ok(event) = serde_json::from_str::<serde_json::Value>(&line) {
-                // Update last timestamp
-                if let Some(ts) = event["timestamp"].as_str() {
-                    last_timestamp = Some(ts.to_string());
-                }
-
-                let event_type = event["type"].as_str().unwrap_or("");
-
-                // Extract model from session_meta, model_selected, or turn_context
-                if event_type == "session_meta"
-                    || event_type == "model_selected"
-                    || event_type == "turn_context"
-                {
-                    if let Some(m) = event["payload"]["model"].as_str() {
-                        model = m.to_string();
-                    }
-                }
-
-                // Extract usage from turn.completed events (incremental usage per turn)
-                if event_type == "turn.completed" {
-                    if let Some(usage) = event["usage"].as_object() {
-                        if let Some(input) = usage.get("input_tokens").and_then(|v| v.as_u64()) {
-                            total_input_tokens += input;
-                        }
-                        if let Some(output) = usage.get("output_tokens").and_then(|v| v.as_u64()) {
-                            total_output_tokens += output;
-                        }
-                        if let Some(cached) =
-                            usage.get("cached_input_tokens").and_then(|v| v.as_u64())
-                        {
-                            total_cached_tokens += cached;
-                        }
-                    }
-                }
-
-                // Extract usage from token_count events (incremental)
-                if event_type == "token_count" {
-                    if let Some(payload_obj) = event["payload"].as_object() {
-                        if let Some(info) = payload_obj.get("info").and_then(|v| v.as_object()) {
-                            if let Some(input) = info.get("input_tokens").and_then(|v| v.as_u64()) {
-                                total_input_tokens += input;
-                            }
-                            if let Some(output) = info.get("output_tokens").and_then(|v| v.as_u64())
-                            {
-                                total_output_tokens += output;
-                            }
-                            if let Some(cached) = info
-                                .get("cached_input_tokens")
-                                .or_else(|| info.get("cached_tokens"))
-                                .and_then(|v| v.as_u64())
-                            {
-                                total_cached_tokens += cached;
-                            }
-                        }
-                    }
-                }
-
-                // Extract usage from event_msg token_count events (current CLI format)
-                if event_type == "event_msg" {
-                    let payload_obj = event["payload"].as_object();
-                    let payload_type = payload_obj
-                        .and_then(|p| p.get("type"))
-                        .and_then(|v| v.as_str());
-                    if payload_type == Some("token_count") {
-                        if let Some(info) = payload_obj
-                            .and_then(|p| p.get("info"))
-                            .and_then(|v| v.as_object())
-                        {
-                            let get_cached =
-                                |usage: &serde_json::Map<String, serde_json::Value>| {
-                                    usage
-                                        .get("cached_input_tokens")
-                                        .or_else(|| usage.get("cached_tokens"))
-                                        .and_then(|v| v.as_u64())
-                                        .unwrap_or(0)
-                                };
-
-                            if let Some(last_usage) =
-                                info.get("last_token_usage").and_then(|v| v.as_object())
-                            {
-                                let input = last_usage
-                                    .get("input_tokens")
-                                    .and_then(|v| v.as_u64())
-                                    .unwrap_or(0);
-                                let output = last_usage
-                                    .get("output_tokens")
-                                    .and_then(|v| v.as_u64())
-                                    .unwrap_or(0);
-                                let cached = get_cached(last_usage);
-                                total_input_tokens += input;
-                                total_output_tokens += output;
-                                total_cached_tokens += cached;
-                            } else if let Some(total_usage) =
-                                info.get("total_token_usage").and_then(|v| v.as_object())
-                            {
-                                let input = total_usage
-                                    .get("input_tokens")
-                                    .and_then(|v| v.as_u64())
-                                    .unwrap_or(0);
-                                let output = total_usage
-                                    .get("output_tokens")
-                                    .and_then(|v| v.as_u64())
-                                    .unwrap_or(0);
-                                let cached = get_cached(total_usage);
-
-                                let delta_input = match last_total_input_tokens {
-                                    Some(prev) if input >= prev => input - prev,
-                                    Some(_) => input,
-                                    None => input,
-                                };
-                                let delta_output = match last_total_output_tokens {
-                                    Some(prev) if output >= prev => output - prev,
-                                    Some(_) => output,
-                                    None => output,
-                                };
-                                let delta_cached = match last_total_cached_tokens {
-                                    Some(prev) if cached >= prev => cached - prev,
-                                    Some(_) => cached,
-                                    None => cached,
-                                };
-
-                                total_input_tokens += delta_input;
-                                total_output_tokens += delta_output;
-                                total_cached_tokens += delta_cached;
-
-                                last_total_input_tokens = Some(input);
-                                last_total_output_tokens = Some(output);
-                                last_total_cached_tokens = Some(cached);
-                            }
-                        }
-                    }
-                }
-
-                // Find first user message
-                if first_message.is_none() && event_type == "response_item" {
-                    if let Some(payload_obj) = event["payload"].as_object() {
-                        if payload_obj.get("role").and_then(|r| r.as_str()) == Some("user") {
-                            if let Some(content) =
-                                payload_obj.get("content").and_then(|c| c.as_array())
-                            {
-                                for item in content {
-                                    if item["type"].as_str() == Some("input_text") {
-                                        if let Some(text) = item["text"].as_str() {
-                                            if !text.contains("<environment_context>")
-                                                && !text.contains("# AGENTS.md")
-                                                && !text.trim().is_empty()
-                                            {
-                                                first_message = Some(text.to_string());
-                                                break;
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
+    accumulate_codex_lines(
+        lines,
+        &mut model,
+        &mut total_input_tokens,
+        &mut total_output_tokens,
+        &mut total_cached_tokens,
+        &mut first_message,
+        &mut last_timestamp,
+    );
 
     let updated_at = last_timestamp
         .as_ref()
@@ -521,6 +456,313 @@ fn parse_session_for_usage(path: &PathBuf) -> Option<CodexSessionUsage> {
         updated_at,
         first_message,
     })
+}
+
+#[derive(Debug, Deserialize)]
+struct CodexTokenCounts {
+    input_tokens: Option<u64>,
+    output_tokens: Option<u64>,
+    cached_input_tokens: Option<u64>,
+    cached_tokens: Option<u64>,
+}
+
+impl CodexTokenCounts {
+    #[inline]
+    fn cached_or_fallback(&self) -> u64 {
+        self.cached_input_tokens.or(self.cached_tokens).unwrap_or(0)
+    }
+}
+
+#[derive(Debug, Deserialize)]
+struct CodexTokenInfo {
+    input_tokens: Option<u64>,
+    output_tokens: Option<u64>,
+    cached_input_tokens: Option<u64>,
+    cached_tokens: Option<u64>,
+    last_token_usage: Option<CodexTokenCounts>,
+    total_token_usage: Option<CodexTokenCounts>,
+}
+
+#[derive(Debug, Deserialize)]
+struct CodexContentItem<'a> {
+    #[serde(rename = "type")]
+    #[serde(borrow)]
+    item_type: Option<Cow<'a, str>>,
+    #[serde(borrow)]
+    text: Option<Cow<'a, str>>,
+}
+
+/// Deserializes `content` when it is a JSON array of items and skips non-array values without DOM allocation.
+fn deserialize_optional_content_items<'de, D>(
+    deserializer: D,
+) -> Result<Option<Vec<CodexContentItem<'de>>>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    struct ContentVisitor;
+
+    impl<'de> serde::de::Visitor<'de> for ContentVisitor {
+        type Value = Option<Vec<CodexContentItem<'de>>>;
+
+        fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+            formatter.write_str("an optional sequence of content items")
+        }
+
+        fn visit_none<E: serde::de::Error>(self) -> Result<Self::Value, E> {
+            Ok(None)
+        }
+
+        fn visit_unit<E: serde::de::Error>(self) -> Result<Self::Value, E> {
+            Ok(None)
+        }
+
+        fn visit_some<D2: serde::Deserializer<'de>>(
+            self,
+            deserializer: D2,
+        ) -> Result<Self::Value, D2::Error> {
+            deserializer.deserialize_any(self)
+        }
+
+        fn visit_seq<A: serde::de::SeqAccess<'de>>(
+            self,
+            mut seq: A,
+        ) -> Result<Self::Value, A::Error> {
+            let mut items = Vec::with_capacity(seq.size_hint().unwrap_or(0).min(16));
+            while let Some(elem) = seq.next_element::<CodexContentItem<'de>>()? {
+                items.push(elem);
+            }
+            Ok(Some(items))
+        }
+
+        fn visit_bool<E: serde::de::Error>(self, _: bool) -> Result<Self::Value, E> {
+            Ok(None)
+        }
+
+        fn visit_i64<E: serde::de::Error>(self, _: i64) -> Result<Self::Value, E> {
+            Ok(None)
+        }
+
+        fn visit_u64<E: serde::de::Error>(self, _: u64) -> Result<Self::Value, E> {
+            Ok(None)
+        }
+
+        fn visit_f64<E: serde::de::Error>(self, _: f64) -> Result<Self::Value, E> {
+            Ok(None)
+        }
+
+        fn visit_str<E: serde::de::Error>(self, _: &str) -> Result<Self::Value, E> {
+            Ok(None)
+        }
+
+        fn visit_map<A: serde::de::MapAccess<'de>>(
+            self,
+            mut map: A,
+        ) -> Result<Self::Value, A::Error> {
+            while map
+                .next_entry::<serde::de::IgnoredAny, serde::de::IgnoredAny>()?
+                .is_some()
+            {}
+            Ok(None)
+        }
+    }
+
+    deserializer.deserialize_option(ContentVisitor)
+}
+
+#[derive(Debug, Deserialize)]
+struct CodexPayload<'a> {
+    #[serde(borrow)]
+    model: Option<Cow<'a, str>>,
+    #[serde(rename = "type")]
+    #[serde(borrow)]
+    payload_type: Option<Cow<'a, str>>,
+    #[serde(borrow)]
+    role: Option<Cow<'a, str>>,
+    #[serde(borrow)]
+    #[serde(default, deserialize_with = "deserialize_optional_content_items")]
+    content: Option<Vec<CodexContentItem<'a>>>,
+    info: Option<CodexTokenInfo>,
+}
+
+#[derive(Debug, Deserialize)]
+struct CodexUsageLine<'a> {
+    #[serde(borrow)]
+    timestamp: Option<Cow<'a, str>>,
+    #[serde(rename = "type")]
+    #[serde(borrow)]
+    event_type: Option<Cow<'a, str>>,
+    #[serde(borrow)]
+    payload: Option<CodexPayload<'a>>,
+    usage: Option<CodexTokenCounts>,
+}
+
+fn accumulate_codex_lines<I>(
+    lines: I,
+    model: &mut String,
+    total_input_tokens: &mut u64,
+    total_output_tokens: &mut u64,
+    total_cached_tokens: &mut u64,
+    first_message: &mut Option<String>,
+    last_timestamp: &mut Option<String>,
+) where
+    I: Iterator<Item = std::io::Result<String>>,
+{
+    let mut last_total_input_tokens: Option<u64> = None;
+    let mut last_total_output_tokens: Option<u64> = None;
+    let mut last_total_cached_tokens: Option<u64> = None;
+
+    for line_result in lines {
+        let Ok(line) = line_result else {
+            continue;
+        };
+        if line.trim().is_empty() {
+            continue;
+        }
+        let Ok(event) = serde_json::from_str::<CodexUsageLine<'_>>(&line) else {
+            continue;
+        };
+
+        if let Some(ts) = event.timestamp.as_deref() {
+            *last_timestamp = Some(ts.to_string());
+        }
+
+        let event_type = event.event_type.as_deref().unwrap_or("");
+
+        match event_type {
+            "session_meta" | "model_selected" | "turn_context" => {
+                if let Some(m) = event.payload.as_ref().and_then(|p| p.model.as_deref()) {
+                    *model = m.to_string();
+                }
+            }
+            "turn.completed" => {
+                if let Some(usage) = event.usage.as_ref() {
+                    if let Some(input) = usage.input_tokens {
+                        *total_input_tokens += input;
+                    }
+                    if let Some(output) = usage.output_tokens {
+                        *total_output_tokens += output;
+                    }
+                    if let Some(cached) = usage.cached_input_tokens {
+                        *total_cached_tokens += cached;
+                    }
+                }
+            }
+            "token_count" => {
+                if let Some(info) = event.payload.as_ref().and_then(|p| p.info.as_ref()) {
+                    if let Some(input) = info.input_tokens {
+                        *total_input_tokens += input;
+                    }
+                    if let Some(output) = info.output_tokens {
+                        *total_output_tokens += output;
+                    }
+                    if let Some(cached) = info.cached_input_tokens.or(info.cached_tokens) {
+                        *total_cached_tokens += cached;
+                    }
+                }
+            }
+            "event_msg" => {
+                if let Some(payload) = event.payload.as_ref() {
+                    if payload.payload_type.as_deref() == Some("token_count") {
+                        if let Some(info) = payload.info.as_ref() {
+                            if let Some(last_usage) = info.last_token_usage.as_ref() {
+                                *total_input_tokens += last_usage.input_tokens.unwrap_or(0);
+                                *total_output_tokens += last_usage.output_tokens.unwrap_or(0);
+                                *total_cached_tokens += last_usage.cached_or_fallback();
+                            } else if let Some(total_usage) = info.total_token_usage.as_ref() {
+                                let input = total_usage.input_tokens.unwrap_or(0);
+                                let output = total_usage.output_tokens.unwrap_or(0);
+                                let cached = total_usage.cached_or_fallback();
+
+                                let delta_input = match last_total_input_tokens {
+                                    Some(prev) if input >= prev => input - prev,
+                                    _ => input,
+                                };
+                                let delta_output = match last_total_output_tokens {
+                                    Some(prev) if output >= prev => output - prev,
+                                    _ => output,
+                                };
+                                let delta_cached = match last_total_cached_tokens {
+                                    Some(prev) if cached >= prev => cached - prev,
+                                    _ => cached,
+                                };
+
+                                *total_input_tokens += delta_input;
+                                *total_output_tokens += delta_output;
+                                *total_cached_tokens += delta_cached;
+
+                                last_total_input_tokens = Some(input);
+                                last_total_output_tokens = Some(output);
+                                last_total_cached_tokens = Some(cached);
+                            }
+                        }
+                    }
+                }
+            }
+            "response_item" if first_message.is_none() => {
+                if let Some(payload) = event.payload.as_ref() {
+                    if payload.role.as_deref() == Some("user") {
+                        if let Some(content) = payload.content.as_ref() {
+                            for item in content {
+                                if item.item_type.as_deref() == Some("input_text") {
+                                    if let Some(text) = item.text.as_deref() {
+                                        if !text.contains("<environment_context>")
+                                            && !text.contains("# AGENTS.md")
+                                            && !text.trim().is_empty()
+                                        {
+                                            *first_message = Some(text.to_string());
+                                            break;
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+#[cfg(test)]
+mod usage_parse_tests {
+    use super::accumulate_codex_lines;
+
+    #[test]
+    fn accumulates_deltas_and_skips_unrelated_content() {
+        let fixture = [
+            r#"{"timestamp":"2026-12-01T10:00:00Z","type":"session_meta","payload":{"model":"gpt-6.2-sol"}}"#,
+            r#"{"timestamp":"2026-12-01T10:00:01Z","type":"response_item","payload":{"role":"user","content":[{"type":"input_text","text":"<environment_context>skip</environment_context>"},{"type":"input_text","text":"Fix bug"}]}}"#,
+            r#"{"timestamp":"2026-12-01T10:00:02Z","type":"response_item","payload":{"role":"assistant","content":"plain string"}}"#,
+            r#"{"timestamp":"2026-12-01T10:00:03Z","type":"turn.completed","usage":{"input_tokens":100,"output_tokens":20,"cached_input_tokens":40}}"#,
+            r#"{"timestamp":"2026-12-01T10:00:04Z","type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":150,"output_tokens":30,"cached_tokens":50}}}}"#,
+            r#"{"timestamp":"2026-12-01T10:00:05Z","type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":180,"output_tokens":45,"cached_tokens":60}}}}"#,
+        ];
+
+        let mut model = String::from("gpt-6-codex");
+        let mut input = 0;
+        let mut output = 0;
+        let mut cached = 0;
+        let mut first_msg = None;
+        let mut last_ts = None;
+
+        accumulate_codex_lines(
+            fixture.into_iter().map(|s| Ok(s.to_string())),
+            &mut model,
+            &mut input,
+            &mut output,
+            &mut cached,
+            &mut first_msg,
+            &mut last_ts,
+        );
+
+        assert_eq!(model, "gpt-6.2-sol");
+        assert_eq!(first_msg.as_deref(), Some("Fix bug"));
+        assert_eq!(last_ts.as_deref(), Some("2026-12-01T10:00:05Z"));
+        assert_eq!(input, 280);
+        assert_eq!(output, 65);
+        assert_eq!(cached, 100);
+    }
 }
 
 fn collect_all_sessions() -> Vec<CodexSessionUsage> {
@@ -716,4 +958,35 @@ pub async fn get_codex_usage_stats(
         by_project,
         sessions: filtered_sessions,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::get_codex_pricing;
+
+    #[test]
+    fn codex_pricing_matches_gpt6_and_legacy_tiers() {
+        let astra = get_codex_pricing("gpt-6.2-astra");
+        assert!((astra.input - 8.00).abs() < f64::EPSILON);
+        assert!((astra.output - 40.00).abs() < f64::EPSILON);
+        assert!((astra.cache_read - 0.40).abs() < f64::EPSILON);
+
+        let sol = get_codex_pricing("gpt-6.2-sol");
+        assert!((sol.input - 2.00).abs() < f64::EPSILON);
+        assert!((sol.output - 10.00).abs() < f64::EPSILON);
+        assert!((sol.cache_read - 0.10).abs() < f64::EPSILON);
+
+        let terra = get_codex_pricing("gpt-6.1-terra");
+        assert!((terra.input - 0.50).abs() < f64::EPSILON);
+        assert!((terra.output - 2.50).abs() < f64::EPSILON);
+        assert!((terra.cache_read - 0.025).abs() < f64::EPSILON);
+
+        let luna = get_codex_pricing("gpt-6-luna");
+        assert!((luna.input - 0.05).abs() < f64::EPSILON);
+        assert!((luna.output - 0.25).abs() < f64::EPSILON);
+        assert!((luna.cache_read - 0.005).abs() < f64::EPSILON);
+
+        let fallback = get_codex_pricing("unknown-codex-model");
+        assert!((fallback.input - 2.00).abs() < f64::EPSILON);
+    }
 }

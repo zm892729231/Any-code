@@ -94,7 +94,7 @@ export const ProjectProvider: React.FC<{ children: ReactNode }> = ({ children })
             project_id: effectiveProject.id,
             project_path: session.projectPath,
             created_at: session.createdAt,
-            model: session.model || 'gpt-5.3-codex',
+            model: session.model || 'gpt-6.2-sol',
             engine: 'codex' as const,
             first_message: session.firstMessage || 'Codex Session',
             last_message_timestamp: session.lastMessageTimestamp,

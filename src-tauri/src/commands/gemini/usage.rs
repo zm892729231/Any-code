@@ -95,6 +95,50 @@ struct ModelPricing {
 fn get_gemini_pricing(model: &str) -> ModelPricing {
     let normalized = model.to_lowercase();
 
+    // Gemini 4 Carbon / Argon (standard flat pricing from Dec 1, 2026)
+    if normalized.contains("gemini-4-carbon")
+        || normalized.contains("gemini_4_carbon")
+        || normalized.contains("gemini-4-argon")
+        || normalized.contains("gemini_4_argon")
+    {
+        return ModelPricing {
+            input: 4.00,
+            output: 20.00,
+            cache_read: 0.20,
+        };
+    }
+
+    // Gemini 4 Neon
+    if normalized.contains("gemini-4-neon") || normalized.contains("gemini_4_neon") {
+        return ModelPricing {
+            input: 3.00,
+            output: 15.00,
+            cache_read: 0.15,
+        };
+    }
+
+    // Gemini 4 Hydrogen
+    if normalized.contains("gemini-4-hydrogen") || normalized.contains("gemini_4_hydrogen") {
+        return ModelPricing {
+            input: 1.50,
+            output: 7.50,
+            cache_read: 0.075,
+        };
+    }
+
+    // Gemini 3.8 Flash / 3.7 Flash (introductory pricing active through Dec 31, 2026)
+    if normalized.contains("gemini-3.8-flash")
+        || normalized.contains("gemini_3_8_flash")
+        || normalized.contains("gemini-3.7-flash")
+        || normalized.contains("gemini_3_7_flash")
+    {
+        return ModelPricing {
+            input: 0.75,
+            output: 3.75,
+            cache_read: 0.075,
+        };
+    }
+
     // Gemini 3.6 Flash
     if normalized.contains("gemini-3.6-flash") || normalized.contains("gemini_3_6_flash") {
         return ModelPricing {
@@ -189,11 +233,11 @@ fn get_gemini_pricing(model: &str) -> ModelPricing {
         };
     }
 
-    // 默认使用 Gemini 3.6 Flash 定价
+    // 默认使用 Gemini 4 Hydrogen 定价
     ModelPricing {
         input: 1.50,
         output: 7.50,
-        cache_read: 0.15,
+        cache_read: 0.075,
     }
 }
 
@@ -223,7 +267,7 @@ fn parse_session_for_usage(path: &PathBuf, project_hash: &str) -> Option<GeminiS
     // Extract token usage from messages
     let mut total_input_tokens: u64 = 0;
     let mut total_output_tokens: u64 = 0;
-    let mut model = "gemini-3.6-flash".to_string();
+    let mut model = "gemini-4-hydrogen".to_string();
     let mut first_message: Option<String> = None;
 
     for message in &detail.messages {
@@ -482,4 +526,32 @@ pub async fn get_gemini_usage_stats(
         by_project,
         sessions: filtered_sessions,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::get_gemini_pricing;
+
+    #[test]
+    fn gemini_pricing_matches_gemini4_and_38_tiers() {
+        let carbon = get_gemini_pricing("gemini-4-carbon");
+        assert!((carbon.input - 4.00).abs() < f64::EPSILON);
+        assert!((carbon.output - 20.00).abs() < f64::EPSILON);
+        assert!((carbon.cache_read - 0.20).abs() < f64::EPSILON);
+
+        let neon = get_gemini_pricing("gemini-4-neon");
+        assert!((neon.input - 3.00).abs() < f64::EPSILON);
+        assert!((neon.output - 15.00).abs() < f64::EPSILON);
+
+        let hydrogen = get_gemini_pricing("gemini-4-hydrogen");
+        assert!((hydrogen.input - 1.50).abs() < f64::EPSILON);
+        assert!((hydrogen.output - 7.50).abs() < f64::EPSILON);
+
+        let flash38 = get_gemini_pricing("gemini-3.8-flash");
+        assert!((flash38.input - 0.75).abs() < f64::EPSILON);
+        assert!((flash38.output - 3.75).abs() < f64::EPSILON);
+
+        let fallback = get_gemini_pricing("auto");
+        assert!((fallback.input - 1.50).abs() < f64::EPSILON);
+    }
 }

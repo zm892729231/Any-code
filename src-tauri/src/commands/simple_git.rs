@@ -522,24 +522,6 @@ pub fn git_revert_range(
     })
 }
 
-/// Tauri command wrapper for precise revert
-#[tauri::command]
-pub fn precise_revert_code(
-    project_path: String,
-    commit_before: String,
-    commit_after: String,
-    prompt_index: usize,
-) -> Result<RevertResult, String> {
-    let message = format!(
-        "[Revert] 撤回提示词 #{} 的代码更改 ({}..{})",
-        prompt_index,
-        &commit_before[..8.min(commit_before.len())],
-        &commit_after[..8.min(commit_after.len())]
-    );
-
-    git_revert_range(&project_path, &commit_before, &commit_after, &message)
-}
-
 /// Save uncommitted changes to stash
 pub fn git_stash_save(project_path: &str, message: &str) -> Result<(), String> {
     // Check if there are uncommitted changes

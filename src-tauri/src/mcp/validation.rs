@@ -41,30 +41,3 @@ pub fn validate_server_spec(spec: &Value) -> Result<(), String> {
 
     Ok(())
 }
-
-/// 提取服务器规范（移除 UI 辅助字段）
-pub fn extract_server_spec(entry: &Value) -> Result<Value, String> {
-    let mut spec = entry.clone();
-
-    // 如果有 server 字段，提取出来
-    if let Some(server_val) = spec.get("server") {
-        spec = server_val.clone();
-    }
-
-    // 移除 UI 辅助字段
-    if let Some(obj) = spec.as_object_mut() {
-        obj.remove("enabled");
-        obj.remove("source");
-        obj.remove("id");
-        obj.remove("name");
-        obj.remove("description");
-        obj.remove("tags");
-        obj.remove("homepage");
-        obj.remove("docs");
-    }
-
-    // 验证提取后的规范
-    validate_server_spec(&spec)?;
-
-    Ok(spec)
-}

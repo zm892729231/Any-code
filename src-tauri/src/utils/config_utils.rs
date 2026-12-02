@@ -144,25 +144,6 @@ impl ConfigPathBuilder {
         self.base_dir.join(filename)
     }
 
-    /// 从用户主目录的子目录构建
-    ///
-    /// # 参数
-    /// - `subdir`: 主目录下的子目录名（如 ".claude", ".codex"）
-    ///
-    /// # 返回值
-    /// - `Ok(ConfigPathBuilder)`: 成功创建的构建器
-    /// - `Err(String)`: 如果无法获取主目录
-    ///
-    /// # 示例
-    /// ```rust
-    /// let builder = ConfigPathBuilder::from_home_subdir(".claude")?;
-    /// let path = builder.build("settings.json");
-    /// // 结果: ~/.claude/settings.json
-    /// ```
-    pub fn from_home_subdir(subdir: &str) -> Result<Self, String> {
-        let home = dirs::home_dir().ok_or_else(|| "Failed to get home directory".to_string())?;
-        Ok(Self::new(home.join(subdir)))
-    }
 }
 
 #[cfg(test)]

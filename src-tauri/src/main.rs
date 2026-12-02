@@ -31,17 +31,14 @@ use commands::claude::{
     delete_sessions_batch,
     execute_claude_code,
     find_claude_md_files,
-    get_available_tools,
     get_claude_execution_config,
     get_claude_path,
-    get_claude_permission_config,
     get_claude_session_output,
     get_claude_settings,
     // Claude WSL mode configuration
     get_claude_wsl_mode_config,
     get_codex_system_prompt,
     get_hooks_config,
-    get_permission_presets,
     get_project_sessions,
     get_system_prompt,
     list_directory_contents,
@@ -51,7 +48,6 @@ use commands::claude::{
     load_session_history,
     open_new_session,
     read_claude_md_file,
-    reset_claude_execution_config,
     restore_project,
     resume_claude_code,
     save_claude_md_file,
@@ -62,11 +58,9 @@ use commands::claude::{
     set_claude_wsl_mode_config,
     set_custom_claude_path,
     update_claude_execution_config,
-    update_claude_permission_config,
     update_hooks_config,
     update_thinking_mode,
     validate_hook_command,
-    validate_permission_config,
     ClaudeProcessState,
 };
 use commands::mcp::{
@@ -102,7 +96,7 @@ use commands::mcp::{
 };
 use commands::storage::{init_database, AgentDb};
 
-use commands::clipboard::{read_from_clipboard, save_clipboard_image, write_to_clipboard};
+use commands::clipboard::{save_clipboard_image};
 use commands::prompt_tracker::{
     check_rewind_capabilities, get_prompt_list, get_unified_prompt_list, mark_prompt_completed,
     record_prompt_sent, revert_to_prompt,
@@ -113,9 +107,9 @@ use commands::provider::{
     reorder_provider_configs, switch_provider_config, test_provider_connection,
     update_provider_config,
 };
-use commands::simple_git::{check_and_init_git, check_reset_safety, precise_revert_code};
+use commands::simple_git::{check_and_init_git, check_reset_safety};
 use commands::storage::{
-    storage_analyze_query, storage_delete_row, storage_execute_sql, storage_get_performance_stats,
+    storage_delete_row, storage_execute_sql,
     storage_insert_row, storage_list_tables, storage_read_table, storage_reset_database,
     storage_update_row,
 };
@@ -174,13 +168,10 @@ use commands::codex::{
     validate_codex_path_cmd,
     CodexProcessState,
 };
-use commands::enhanced_hooks::{
-    execute_pre_commit_review, test_hook_condition, trigger_hook_event,
-};
 use commands::extensions::{
     create_skill, create_subagent, list_agent_skills, list_custom_slash_commands,
     list_gemini_custom_slash_commands, list_plugins, list_subagents, open_agents_directory,
-    open_commands_directory, open_plugins_directory, open_skills_directory, read_skill,
+    open_plugins_directory, open_skills_directory, read_skill,
     read_subagent, reinstall_plugin, toggle_plugin_enabled, uninstall_plugin,
 };
 use commands::file_operations::{open_directory_in_explorer, open_file_with_default_app};
@@ -379,12 +370,6 @@ fn main() {
             // 权限管理命令
             get_claude_execution_config,
             update_claude_execution_config,
-            reset_claude_execution_config,
-            get_claude_permission_config,
-            update_claude_permission_config,
-            get_permission_presets,
-            get_available_tools,
-            validate_permission_config,
             set_custom_claude_path,
             get_claude_path,
             clear_custom_claude_path,
@@ -400,9 +385,6 @@ fn main() {
             export_acemcp_sidecar,
             get_extracted_sidecar_path,
             // Enhanced Hooks Automation
-            trigger_hook_event,
-            test_hook_condition,
-            execute_pre_commit_review,
             // Usage & Analytics (Simplified from opcode)
             get_usage_stats,
             get_usage_by_date_range,
@@ -445,12 +427,8 @@ fn main() {
             storage_insert_row,
             storage_execute_sql,
             storage_reset_database,
-            storage_get_performance_stats,
-            storage_analyze_query,
             // Clipboard
             save_clipboard_image,
-            write_to_clipboard,
-            read_from_clipboard,
             // Provider Management
             get_provider_presets,
             get_current_provider_config,
@@ -488,7 +466,6 @@ fn main() {
             // Prompt Revert System
             check_and_init_git,
             check_reset_safety,
-            precise_revert_code,
             record_prompt_sent,
             mark_prompt_completed,
             revert_to_prompt,
@@ -511,7 +488,6 @@ fn main() {
             open_plugins_directory,
             open_agents_directory,
             open_skills_directory,
-            open_commands_directory,
             // File Operations
             open_directory_in_explorer,
             open_file_with_default_app,

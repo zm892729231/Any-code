@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
-import { ArrowLeft, Clock, Plus, Trash2, CheckSquare, Square, FilePenLine, Loader2, Zap, Bot, RefreshCw, Sparkles } from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
+import { ArrowLeft, Clock, Plus, Trash2, CheckSquare, Square, FilePenLine, Loader2, Zap, Bot, RefreshCw, Sparkles, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Pagination } from "@/components/ui/pagination";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -108,8 +109,9 @@ export const SessionList: React.FC<SessionListProps> = ({
   const [isSelectionMode, setIsSelectionMode] = useState(false);
   const [selectedSessions, setSelectedSessions] = useState<Set<string>>(new Set());
 
-  // Session filter state
+  // Session filter and search state
   const [sessionFilter, setSessionFilter] = useState<SessionFilter>('all');
+  const [searchQuery, setSearchQuery] = useState("");
 
   // Load CLAUDE.md files on mount
   useEffect(() => {
@@ -155,27 +157,57 @@ export const SessionList: React.FC<SessionListProps> = ({
   // 使用共享的会话验证函数，确保与项目计数逻辑一致
   const validSessions = filterValidSessions(sessions);
 
-  // 🆕 根据筛选器过滤会话类型
+  // Precompute per-engine session counts cleanly in one pass
+  let claudeCount = 0;
+  let codexCount = 0;
+  let geminiCount = 0;
+  for (const session of validSessions) {
+    if (session.engine === 'codex') {
+      codexCount++;
+    } else if (session.engine === 'gemini') {
+      geminiCount++;
+    } else {
+      claudeCount++;
+    }
+  }
+
+  const filterLabelMap: Record<Exclude<SessionFilter, 'all'>, string> = {
+    claude: 'Claude',
+    codex: 'Codex',
+    gemini: 'Gemini',
+  };
+
+  const normalizedSearchQuery = searchQuery.trim().toLowerCase();
+
+  // 🆕 根据筛选器与关键词过滤会话类型
   const filteredSessions = validSessions.filter(session => {
-    if (sessionFilter === 'all') return true;
-
-    // Claude: explicitly 'claude' or undefined (legacy sessions)
-    if (sessionFilter === 'claude') {
-      return !session.engine || session.engine === 'claude';
+    if (sessionFilter === 'claude' && session.engine && session.engine !== 'claude') {
+      return false;
+    }
+    if (sessionFilter === 'codex' && session.engine !== 'codex') {
+      return false;
+    }
+    if (sessionFilter === 'gemini' && session.engine !== 'gemini') {
+      return false;
     }
 
-    // Codex: only 'codex'
-    if (sessionFilter === 'codex') {
-      return session.engine === 'codex';
-    }
-
-    // Gemini: only 'gemini'
-    if (sessionFilter === 'gemini') {
-      return session.engine === 'gemini';
+    if (normalizedSearchQuery) {
+      const preview = session.first_message?.toLowerCase() ?? '';
+      const id = session.id.toLowerCase();
+      return preview.includes(normalizedSearchQuery) || id.includes(normalizedSearchQuery);
     }
 
     return true;
   });
+
+  const sessionCountLabel = sessionFilter === 'all'
+    ? (filteredSessions.length === 1
+        ? t('sessionList.sessionCountOne')
+        : t('sessionList.sessionCount', { count: filteredSessions.length }))
+    : t('sessionList.sessionCountFiltered', {
+        count: filteredSessions.length,
+        engine: filterLabelMap[sessionFilter],
+      });
 
   // 🔧 按活跃度排序：优先使用最后一条消息时间，其次第一条消息时间，最后使用创建时间
   const sortedSessions = [...filteredSessions].sort((a, b) => {
@@ -321,183 +353,291 @@ export const SessionList: React.FC<SessionListProps> = ({
 
   return (
     <div className={cn("space-y-4", className)}>
-      <div className="sticky top-6 z-20 -mx-1 space-y-4 rounded-[1.75rem] border border-border/40 bg-background/90 px-1 py-1 shadow-[0_22px_50px_-30px_rgba(0,0,0,0.75)] backdrop-blur-xl supports-[backdrop-filter]:bg-background/75">
-      {/* 🎯 重构后的布局：项目信息 + Edit CLAUDE.md 按钮在同一行 */}
-      <div className="flex items-center justify-between gap-4">
-        {/* 左侧：返回按钮 + 项目信息 */}
-        <div className="flex items-center space-x-3 flex-1 min-w-0">
-          <Button
-            variant="default"
-            size="default"
-            onClick={onBack}
-            className="h-10 px-4 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white shadow-sm transition-all duration-200 hover:shadow-md flex-shrink-0"
-          >
-            <ArrowLeft className="h-4 w-4 mr-2" />
-            <span>{t('sessionList.backToProjects')}</span>
-          </Button>
-          <div className="flex-1 min-w-0">
-            <h2 className="text-base font-medium truncate">{projectPath}</h2>
-            <p className="text-xs text-muted-foreground">
-              {filteredSessions.length} {sessionFilter === 'all' ? 'session' : sessionFilter} session{filteredSessions.length !== 1 ? 's' : ''}
+      <div className="sticky top-0 z-20 -mx-6 -mt-6 px-6 pt-5 pb-3 bg-background/85 backdrop-blur-md supports-[backdrop-filter]:bg-background/75 border-b border-border/60">
+        {/* 第一行：轻量返回导航 + 项目路径与会话数 + 右侧次/主操作 */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 flex-1 min-w-0">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={onBack}
+              className="h-8 px-2.5 -ml-2.5 text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/70 rounded-lg shrink-0 [&_svg]:size-3.5"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              <span>{t('sessionList.backToProjects')}</span>
+            </Button>
+
+            <span className="h-4 w-px bg-border/80 shrink-0" aria-hidden="true" />
+
+            <div className="flex items-center gap-2 min-w-0">
+              <h2 className="text-sm sm:text-base font-semibold tracking-tight text-foreground truncate" title={projectPath}>
+                {projectPath}
+              </h2>
+              <span className="inline-flex items-center rounded-md bg-muted/80 px-2 py-0.5 text-xs font-medium text-muted-foreground tabular-nums shrink-0">
+                {sessionCountLabel}
+              </span>
               {sessionFilter === 'all' && sessions.length !== validSessions.length && (
-                <span className="text-muted-foreground/70"> ({sessions.length - validSessions.length} hidden)</span>
+                <span className="text-xs text-muted-foreground/75 shrink-0 hidden md:inline">
+                  {t('sessionList.hiddenCount', { count: sessions.length - validSessions.length })}
+                </span>
               )}
-            </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            {onEditClaudeFile && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleEditClaudeMd}
+                disabled={loadingClaudeMd || claudeMdFiles.length === 0}
+                className="h-8 px-2.5 text-xs font-medium text-muted-foreground hover:text-foreground border-border/70 bg-background/60 rounded-lg [&_svg]:size-3.5"
+                title={claudeMdFiles.length > 0 ? "Edit CLAUDE.md" : "No CLAUDE.md found"}
+              >
+                {loadingClaudeMd ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <FilePenLine className="h-3.5 w-3.5" />
+                )}
+                <span>Edit CLAUDE.md</span>
+              </Button>
+            )}
+
+            {onNewSession && (
+              <Button
+                onClick={() => onNewSession(projectPath)}
+                size="sm"
+                className="h-8 px-3.5 rounded-lg bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white shadow-xs hover:shadow-sm font-medium"
+              >
+                <Plus className="h-4 w-4" />
+                <span>{t('claude.newSession')}</span>
+              </Button>
+            )}
           </div>
         </div>
 
-        {/* 右侧：Edit CLAUDE.md 按钮 */}
-        {onEditClaudeFile && (
-          <Button
-            variant="outline"
-            size="default"
-            onClick={handleEditClaudeMd}
-            disabled={loadingClaudeMd || claudeMdFiles.length === 0}
-            className="h-10 px-4 flex-shrink-0"
-            title={claudeMdFiles.length > 0 ? "Edit CLAUDE.md" : "No CLAUDE.md found"}
-          >
-            {loadingClaudeMd ? (
-              <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-            ) : (
-              <FilePenLine className="h-4 w-4 mr-2" />
-            )}
-            <span>Edit CLAUDE.md</span>
-          </Button>
-        )}
-      </div>
-
-      {/* 🆕 会话类型筛选器 */}
-      <Tabs value={sessionFilter} onValueChange={(value) => {
-        setSessionFilter(value as SessionFilter);
-        setCurrentPage(1); // Reset to first page when filter changes
-      }}>
-        <TabsList className="grid w-full grid-cols-4 max-w-2xl">
-          <TabsTrigger value="all" className="flex items-center gap-2">
-            {t('sessionList.all')}
-            {validSessions.length > 0 && (
-              <span className="text-xs opacity-70">({validSessions.length})</span>
-            )}
-          </TabsTrigger>
-          <TabsTrigger value="claude" className="flex items-center gap-2">
-            <Zap className="h-3.5 w-3.5" />
-            Claude
-            {validSessions.filter(s => !s.engine || s.engine === 'claude').length > 0 && (
-              <span className="text-xs opacity-70">
-                ({validSessions.filter(s => !s.engine || s.engine === 'claude').length})
-              </span>
-            )}
-          </TabsTrigger>
-          <TabsTrigger value="codex" className="flex items-center gap-2">
-            <Bot className="h-3.5 w-3.5" />
-            Codex
-            {validSessions.filter(s => s.engine === 'codex').length > 0 && (
-              <span className="text-xs opacity-70">
-                ({validSessions.filter(s => s.engine === 'codex').length})
-              </span>
-            )}
-          </TabsTrigger>
-          <TabsTrigger value="gemini" className="flex items-center gap-2">
-            <Sparkles className="h-3.5 w-3.5" />
-            Gemini
-            {validSessions.filter(s => s.engine === 'gemini').length > 0 && (
-              <span className="text-xs opacity-70">
-                ({validSessions.filter(s => s.engine === 'gemini').length})
-              </span>
-            )}
-          </TabsTrigger>
-        </TabsList>
-      </Tabs>
-
-      {/* 🎯 新布局：批量管理会话 + 新建会话按钮在同一行 */}
-      <div className="flex items-center justify-between gap-3 rounded-2xl border border-border/70 bg-muted/30 p-3">
-        {/* 左侧：批量管理会话 */}
-        <div className="flex items-center gap-2 flex-1">
-          {onSessionsBatchDelete && validSessions.length > 0 && (
-            <>
-              {isSelectionMode ? (
-                <>
+        {/* 第二行：紧凑引擎筛选分段器 + 右侧轻量批量管理（或选中上下文工具条） */}
+        <div className="mt-3">
+          <AnimatePresence mode="wait" initial={false}>
+            {isSelectionMode ? (
+              <motion.div
+                key="selection-bar"
+                initial={{ opacity: 0, y: -4 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: 4 }}
+                transition={{ duration: 0.14, ease: [0.22, 1, 0.36, 1] }}
+                className="flex flex-wrap items-center justify-between gap-2 min-h-8 rounded-lg border border-primary/25 bg-primary/5 px-2.5 py-1"
+              >
+                <div className="flex items-center gap-2.5">
                   <Button
                     variant="outline"
                     size="sm"
                     onClick={selectAllOnPage}
+                    className="h-7 px-2.5 text-xs bg-background rounded-md [&_svg]:size-3.5"
                   >
                     {selectedSessions.size === currentSessions.length ? (
                       <>
-                        <CheckSquare className="h-4 w-4 mr-2" />
-                        {t('sessionList.deselectAll')}
+                        <CheckSquare className="h-3.5 w-3.5" />
+                        <span>{t('sessionList.deselectAll')}</span>
                       </>
                     ) : (
                       <>
-                        <Square className="h-4 w-4 mr-2" />
-                        {t('sessionList.selectAllOnPage')}
+                        <Square className="h-3.5 w-3.5" />
+                        <span>{t('sessionList.selectAllOnPage')}</span>
                       </>
                     )}
                   </Button>
-                  <span className="text-sm text-muted-foreground">
+                  <span className="text-xs font-medium text-foreground tabular-nums">
                     {t('sessionList.selectedCount', { count: selectedSessions.size })}
                   </span>
-                </>
-              ) : (
-                <span className="text-sm text-muted-foreground">
-                  {t('sessionList.batchManage')}
-                </span>
-              )}
-            </>
-          )}
+                </div>
+
+                <div className="flex items-center gap-1.5">
+                  {selectedSessions.size > 0 && (
+                    <Button
+                      variant="destructive"
+                      size="sm"
+                      onClick={handleBatchDelete}
+                      disabled={isDeleting}
+                      className="h-7 px-2.5 text-xs rounded-md [&_svg]:size-3.5"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      <span>{isDeleting ? t('sessionList.deleting') : t('sessionList.deleteSelected', { count: selectedSessions.size })}</span>
+                    </Button>
+                  )}
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={toggleSelectionMode}
+                    disabled={isDeleting}
+                    className="h-7 px-2.5 text-xs rounded-md"
+                  >
+                    {t('sessionList.cancelSelection')}
+                  </Button>
+                </div>
+              </motion.div>
+            ) : (
+              <motion.div
+                key="filter-bar"
+                initial={{ opacity: 0, y: 4 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: 0.14, ease: [0.22, 1, 0.36, 1] }}
+                className="flex flex-wrap items-center justify-between gap-2 min-h-8"
+              >
+                <Tabs
+                  className="w-auto"
+                  value={sessionFilter}
+                  onValueChange={(value) => {
+                    setSessionFilter(value as SessionFilter);
+                    setCurrentPage(1);
+                  }}
+                >
+                  <TabsList className="inline-flex h-8 w-auto items-center rounded-lg p-0.5 border border-border/40">
+                    <TabsTrigger value="all" className="h-7 px-2.5 py-0.5 text-xs gap-1.5 rounded-md">
+                      <span>{t('sessionList.all')}</span>
+                      {validSessions.length > 0 && (
+                        <span className="text-[11px] tabular-nums opacity-65">{validSessions.length}</span>
+                      )}
+                    </TabsTrigger>
+                    <TabsTrigger value="claude" className="h-7 px-2.5 py-0.5 text-xs gap-1.5 rounded-md">
+                      <Zap className="h-3.5 w-3.5 text-orange-500" />
+                      <span>Claude</span>
+                      {claudeCount > 0 && (
+                        <span className="text-[11px] tabular-nums opacity-65">{claudeCount}</span>
+                      )}
+                    </TabsTrigger>
+                    <TabsTrigger value="codex" className="h-7 px-2.5 py-0.5 text-xs gap-1.5 rounded-md">
+                      <Bot className="h-3.5 w-3.5 text-blue-500" />
+                      <span>Codex</span>
+                      {codexCount > 0 && (
+                        <span className="text-[11px] tabular-nums opacity-65">{codexCount}</span>
+                      )}
+                    </TabsTrigger>
+                    <TabsTrigger value="gemini" className="h-7 px-2.5 py-0.5 text-xs gap-1.5 rounded-md">
+                      <Sparkles className="h-3.5 w-3.5 text-purple-500" />
+                      <span>Gemini</span>
+                      {geminiCount > 0 && (
+                        <span className="text-[11px] tabular-nums opacity-65">{geminiCount}</span>
+                      )}
+                    </TabsTrigger>
+                  </TabsList>
+                </Tabs>
+
+                <div className="flex items-center gap-2 ml-auto">
+                  {validSessions.length > 0 && (
+                    <div className="relative w-44 sm:w-56">
+                      <Search className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+                      <input
+                        type="text"
+                        value={searchQuery}
+                        onChange={(e) => {
+                          setSearchQuery(e.target.value);
+                          setCurrentPage(1);
+                        }}
+                        placeholder={t('sessionList.searchPlaceholder')}
+                        aria-label={t('sessionList.searchPlaceholder')}
+                        className="h-8 w-full rounded-lg border border-border/70 bg-background/80 pl-8 pr-7 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/25 focus:border-primary/50 transition-all"
+                      />
+                      {searchQuery && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSearchQuery("");
+                            setCurrentPage(1);
+                          }}
+                          aria-label={t('sessionList.clearSearch')}
+                          className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  )}
+
+                  {onSessionsBatchDelete && validSessions.length > 0 && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={toggleSelectionMode}
+                      disabled={isDeleting}
+                      className="h-8 px-2.5 text-xs text-muted-foreground hover:text-foreground rounded-lg [&_svg]:size-3.5 shrink-0"
+                    >
+                      <CheckSquare className="h-3.5 w-3.5" />
+                      <span>{t('sessionList.batchSelection')}</span>
+                    </Button>
+                  )}
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
-
-        {/* 右侧：批量操作按钮 + 新建会话按钮 */}
-        <div className="flex items-center gap-2">
-          {isSelectionMode && selectedSessions.size > 0 && (
-            <Button
-              variant="destructive"
-              size="sm"
-              onClick={handleBatchDelete}
-              disabled={isDeleting}
-            >
-              <Trash2 className="h-4 w-4 mr-2" />
-              {isDeleting ? t('sessionList.deleting') : t('sessionList.deleteSelected', { count: selectedSessions.size })}
-            </Button>
-          )}
-
-          {onSessionsBatchDelete && validSessions.length > 0 && (
-            <Button
-              variant={isSelectionMode ? "default" : "outline"}
-              size="sm"
-              onClick={toggleSelectionMode}
-              disabled={isDeleting}
-            >
-              {isSelectionMode ? t('sessionList.cancelSelection') : t('sessionList.batchSelection')}
-            </Button>
-          )}
-
-          {/* 新建会话按钮 */}
-          {onNewSession && (
-            <Button
-              onClick={() => onNewSession(projectPath)}
-              size="sm"
-              className="bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white shadow-sm transition-all duration-200"
-            >
-              <Plus className="mr-2 h-4 w-4" />
-              {t('claude.newSession')}
-            </Button>
-          )}
-        </div>
-      </div>
-
       </div>
 
       {/* Compact session list */}
+      {currentSessions.length === 0 ? (
+        <motion.div
+          initial={{ opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+          className="rounded-lg border border-dashed border-border/80 bg-muted/15 py-10 px-4 text-center"
+        >
+          <p className="text-sm text-muted-foreground">
+            {normalizedSearchQuery
+              ? t('sessionList.emptySearchTitle', { query: searchQuery.trim() })
+              : sessionFilter === 'all'
+              ? t('sessionList.emptyTitle')
+              : t('sessionList.emptyFilteredTitle', { engine: filterLabelMap[sessionFilter] })}
+          </p>
+          <div className="mt-3 flex items-center justify-center gap-2">
+            {normalizedSearchQuery && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setSearchQuery("");
+                  setCurrentPage(1);
+                }}
+                className="h-8 text-xs rounded-lg"
+              >
+                {t('sessionList.clearSearch')}
+              </Button>
+            )}
+            {sessionFilter !== 'all' && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setSessionFilter('all');
+                  setCurrentPage(1);
+                }}
+                className="h-8 text-xs rounded-lg"
+              >
+                {t('sessionList.showAllSessions')}
+              </Button>
+            )}
+            {onNewSession && (
+              <Button
+                size="sm"
+                onClick={() => onNewSession(projectPath)}
+                className="h-8 text-xs rounded-lg bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                <span>{t('claude.newSession')}</span>
+              </Button>
+            )}
+          </div>
+        </motion.div>
+      ) : (
       <div
         className="border border-border rounded-lg overflow-hidden divide-y divide-border"
         role="list"
         aria-label={t('sessionList.sessionListLabel')}
         aria-live="polite"
       >
-        {currentSessions.map((session) => {
-          const firstMessagePreview = session.first_message
-            ? truncateText(getFirstLine(session.first_message), 80)
-            : session.id;
+        {currentSessions.map((session, index) => {
+          const rawPreview = session.first_message ? getFirstLine(session.first_message) : '';
+          const firstMessagePreview = rawPreview ? truncateText(rawPreview, 80) : session.id;
           const timeDisplay = session.last_message_timestamp
             ? formatISOTimestamp(session.last_message_timestamp)
             : session.message_timestamp
@@ -507,25 +647,42 @@ export const SessionList: React.FC<SessionListProps> = ({
           const uniqueKey = `${session.engine || 'claude'}-${session.id}`;
 
           return (
-            <div
+            <motion.div
               key={uniqueKey}
+              initial={{ opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{
+                duration: 0.16,
+                delay: Math.min(index * 0.015, 0.12),
+                ease: [0.22, 1, 0.36, 1],
+              }}
               role="listitem"
               className={cn(
-                "relative flex items-center group hover:bg-muted/30 transition-colors",
+                "relative flex items-center group hover:bg-muted/35 transition-colors duration-150",
                 session.todo_data && "bg-primary/5 border-l-2 border-l-primary",
                 isSelectionMode && selectedSessions.has(session.id) && "bg-primary/10"
               )}
             >
-              {/* Checkbox in selection mode */}
-              {isSelectionMode && (
-                <div className="px-3 py-2.5">
-                  <Checkbox
-                    checked={selectedSessions.has(session.id)}
-                    onCheckedChange={() => toggleSessionSelection(session.id)}
-                    aria-label={t('sessionList.selectSession', { name: firstMessagePreview })}
-                  />
-                </div>
-              )}
+              {/* Animated checkbox column in selection mode */}
+              <AnimatePresence initial={false}>
+                {isSelectionMode && (
+                  <motion.div
+                    initial={{ width: 0, opacity: 0 }}
+                    animate={{ width: "auto", opacity: 1 }}
+                    exit={{ width: 0, opacity: 0 }}
+                    transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+                    className="overflow-hidden flex items-center shrink-0"
+                  >
+                    <div className="pl-3.5 pr-1 py-2.5">
+                      <Checkbox
+                        checked={selectedSessions.has(session.id)}
+                        onCheckedChange={() => toggleSessionSelection(session.id)}
+                        aria-label={t('sessionList.selectSession', { name: firstMessagePreview })}
+                      />
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
 
               <button
                 onClick={() => {
@@ -535,7 +692,7 @@ export const SessionList: React.FC<SessionListProps> = ({
                     onSessionClick?.(session);
                   }
                 }}
-                className="flex-1 text-left px-4 py-2.5 min-w-0"
+                className="flex-1 text-left px-4 py-2.5 min-w-0 active:scale-[0.998] transition-transform duration-100"
                 aria-label={t('sessionList.sessionAriaLabel', { name: firstMessagePreview, time: timeDisplay })}
               >
               <div className="flex items-center justify-between gap-3">
@@ -572,7 +729,7 @@ export const SessionList: React.FC<SessionListProps> = ({
                 </div>
 
                 {/* Timestamp - 优先显示最后一条消息时间 */}
-                <div className="flex items-center gap-1.5 text-xs text-muted-foreground shrink-0">
+                <div className="flex items-center gap-1.5 text-xs text-muted-foreground shrink-0 tabular-nums">
                   <Clock className="h-3 w-3" aria-hidden="true" />
                   <time dateTime={session.last_message_timestamp || session.message_timestamp || new Date(session.created_at * 1000).toISOString()}>
                     {timeDisplay}
@@ -581,32 +738,36 @@ export const SessionList: React.FC<SessionListProps> = ({
               </div>
             </button>
 
-            {/* Convert button - shown on hover (hidden in selection mode) */}
-            {!isSelectionMode && onSessionConvert && (
-              <button
-                onClick={(e) => handleConvertClick(e, session)}
-                className="px-3 py-2.5 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity hover:bg-primary/10 text-primary"
-                aria-label={t('sessionList.convertTo', { engine: session.engine === 'codex' ? 'Claude' : 'Codex' })}
-                title={t('sessionList.experimentalConvert', { engine: session.engine === 'codex' ? 'Claude' : 'Codex' })}
-              >
-                <RefreshCw className="h-4 w-4" aria-hidden="true" />
-              </button>
-            )}
+            {/* Hover actions collapse to zero width at rest so timestamps align flush-right */}
+            {!isSelectionMode && (onSessionConvert || onSessionDelete) && (
+              <div className="flex items-center max-w-0 opacity-0 overflow-hidden group-hover:max-w-[96px] group-hover:opacity-100 group-focus-within:max-w-[96px] group-focus-within:opacity-100 transition-all duration-200 ease-out shrink-0 pr-1.5">
+                {onSessionConvert && (
+                  <button
+                    onClick={(e) => handleConvertClick(e, session)}
+                    className="p-2 rounded-md opacity-80 hover:opacity-100 hover:bg-primary/10 text-primary transition-colors"
+                    aria-label={t('sessionList.convertTo', { engine: session.engine === 'codex' ? 'Claude' : 'Codex' })}
+                    title={t('sessionList.experimentalConvert', { engine: session.engine === 'codex' ? 'Claude' : 'Codex' })}
+                  >
+                    <RefreshCw className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                )}
 
-            {/* Delete button - shown on hover (hidden in selection mode) */}
-            {!isSelectionMode && onSessionDelete && (
-              <button
-                onClick={(e) => handleDeleteClick(e, session)}
-                className="px-3 py-2.5 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity hover:bg-destructive/10 text-destructive"
-                aria-label={t('sessionList.deleteSession', { name: firstMessagePreview })}
-              >
-                <Trash2 className="h-4 w-4" aria-hidden="true" />
-              </button>
+                {onSessionDelete && (
+                  <button
+                    onClick={(e) => handleDeleteClick(e, session)}
+                    className="p-2 rounded-md opacity-80 hover:opacity-100 hover:bg-destructive/10 text-destructive transition-colors"
+                    aria-label={t('sessionList.deleteSession', { name: firstMessagePreview })}
+                  >
+                    <Trash2 className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                )}
+              </div>
             )}
-          </div>
+          </motion.div>
           );
         })}
       </div>
+      )}
 
       <Pagination
         currentPage={currentPage}

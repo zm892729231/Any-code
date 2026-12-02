@@ -50,7 +50,7 @@ export interface UsePromptSuggestionReturn {
 // Constants
 // ============================================================================
 
-const DEFAULT_MODEL = 'claude-haiku-4-5-20251001';
+const DEFAULT_MODEL = 'claude-haiku-5-5';
 const DEFAULT_DEBOUNCE_MS = 600;
 const DEFAULT_CACHE_EXPIRY_MS = 120000; // 2 minutes
 const DEFAULT_MAX_CACHE_SIZE = 50;

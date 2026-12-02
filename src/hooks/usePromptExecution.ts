@@ -78,8 +78,8 @@ interface UsePromptExecutionConfig {
   // 🆕 Execution Engine Integration (Claude/Codex/Gemini)
   executionEngine?: 'claude' | 'codex' | 'gemini'; // 执行引擎选择 (默认: 'claude')
   codexMode?: CodexExecutionMode;       // Codex 执行模式
-  codexModel?: string;                  // Codex 模型 (e.g., 'gpt-5.2')
-  geminiModel?: string;                 // Gemini 模型 (e.g., 'gemini-3-flash')
+  codexModel?: string;                  // Codex 模型 (e.g., 'gpt-6.2-sol')
+  geminiModel?: string;                 // Gemini 模型 (e.g., 'gemini-4-hydrogen')
   geminiApprovalMode?: 'auto_edit' | 'yolo' | 'default'; // Gemini 审批模式
   enableCompletionNotification?: boolean;
 
@@ -494,19 +494,19 @@ export function usePromptExecution(config: UsePromptExecutionConfig): UsePromptE
             }
             processedCodexMessages.add(messageId);
 
-            // 🔧 CRITICAL FIX: Parse JSONL to detect turn.completed event
-            let isTurnCompleted = false;
+            // Parse JSONL once and reuse parsed event across completion check and conversion
+            let parsedEvent: any = null;
             try {
-              const event = JSON.parse(payload);
-              if (event.type === 'turn.completed') {
-                isTurnCompleted = true;
-              }
+              parsedEvent = JSON.parse(payload);
             } catch (e) {
               // Ignore parse errors
             }
+            const isTurnCompleted = parsedEvent?.type === 'turn.completed';
 
             // 🔧 FIX: 使用会话级别的转换器实例
-            const message = sessionCodexConverter.convertEvent(payload);
+            const message = parsedEvent
+              ? sessionCodexConverter.convertEventObject(parsedEvent)
+              : null;
             if (message) {
               if (message.model) {
                 cacheCodexModelFromStream(message.model);
@@ -1203,15 +1203,19 @@ export function usePromptExecution(config: UsePromptExecutionConfig): UsePromptE
         // 🔧 FIX: Track pending prompt recording Promise to avoid race condition
         let pendingClaudePromptRecordingPromise: Promise<void> | null = null;
 
-        // Helper function to generate message ID for deduplication
-        const getClaudeMessageId = (payload: string): string => {
-          try {
-            const msg = JSON.parse(payload) as ClaudeStreamMessage;
-            // Use message ID if available, otherwise use payload hash
-            if (msg.id) return `claude-${msg.id}`;
-            if (msg.timestamp) return `claude-${msg.timestamp}-${msg.type}`;
-          } catch {
-            // Fall through to hash-based ID
+        // Helper function to generate message ID for deduplication without redundant JSON.parse
+        const getClaudeMessageId = (payload: string, parsedMessage?: ClaudeStreamMessage): string => {
+          if (parsedMessage) {
+            if (parsedMessage.id) return `claude-${parsedMessage.id}`;
+            if (parsedMessage.timestamp) return `claude-${parsedMessage.timestamp}-${parsedMessage.type}`;
+          } else {
+            try {
+              const msg = JSON.parse(payload) as ClaudeStreamMessage;
+              if (msg.id) return `claude-${msg.id}`;
+              if (msg.timestamp) return `claude-${msg.timestamp}-${msg.type}`;
+            } catch {
+              // Fall through to hash-based ID
+            }
           }
           // Fallback: use payload hash
           let hash = 0;
@@ -1231,11 +1235,17 @@ export function usePromptExecution(config: UsePromptExecutionConfig): UsePromptE
           hasAttachedSessionListeners = true;
 
           const specificOutputUnlisten = await listen<string>(`claude-output:${sid}`, async (evt) => {
-            handleStreamMessage(evt.payload, userInputTranslation || undefined);
-            
+            let parsedMsg: ClaudeStreamMessage | undefined;
+            try {
+              parsedMsg = JSON.parse(evt.payload) as ClaudeStreamMessage;
+            } catch {
+              // Defer parse error handling to handleStreamMessage
+            }
+            handleStreamMessage(evt.payload, userInputTranslation || undefined, parsedMsg);
+
             // Handle user message recording in session-specific listener
             try {
-              const msg = JSON.parse(evt.payload) as ClaudeStreamMessage;
+              const msg = parsedMsg ?? (JSON.parse(evt.payload) as ClaudeStreamMessage);
               
               // 在收到第一条 user 消息后记录
               if (msg.type === 'user' && !hasRecordedPrompt && isUserInitiated) {
@@ -1301,14 +1311,27 @@ export function usePromptExecution(config: UsePromptExecutionConfig): UsePromptE
         // ====================================================================
         // Helper: Process Stream Message
         // ====================================================================
-        async function handleStreamMessage(payload: string, currentTranslationResult?: TranslationResult) {
+        async function handleStreamMessage(
+          payload: string,
+          currentTranslationResult?: TranslationResult,
+          preParsedMessage?: ClaudeStreamMessage
+        ) {
           try {
             // Don't process if component unmounted
             if (!isMountedRef.current) return;
 
+            let message = preParsedMessage;
+            if (!message) {
+              try {
+                message = JSON.parse(payload) as ClaudeStreamMessage;
+              } catch {
+                // Keep deduplication and raw logging order on malformed payloads
+              }
+            }
+
             // 🔧 FIX: Deduplicate messages to prevent duplicate processing
             // This can happen when both global and session-specific listeners receive the same message
-            const messageId = getClaudeMessageId(payload);
+            const messageId = getClaudeMessageId(payload, message);
             if (processedClaudeMessages.has(messageId)) {
               return;
             }
@@ -1317,7 +1340,9 @@ export function usePromptExecution(config: UsePromptExecutionConfig): UsePromptE
             // Store raw JSONL
             setRawJsonlOutput((prev) => [...prev, payload]);
 
-            const message = JSON.parse(payload) as ClaudeStreamMessage;
+            if (!message) {
+              message = JSON.parse(payload) as ClaudeStreamMessage;
+            }
 
             // Use the shared translation function for consistency
             await processMessageWithTranslation(message, payload, currentTranslationResult);
@@ -1418,25 +1443,24 @@ export function usePromptExecution(config: UsePromptExecutionConfig): UsePromptE
           // 🔒 CRITICAL FIX: Session Isolation - 严格隔离全局事件处理
           // 问题: 多个标签页都监听全局 'claude-output',导致消息被多个会话接收
           // 解决: 只在会话ID未知的早期阶段处理全局事件
-          if (hasAttachedSessionListeners) {
-             try {
-                const msg = JSON.parse(messagePayload) as ClaudeStreamMessage;
-                // 只处理新会话的 init 消息(session_id 不同)
-                if (msg.type === 'system' && msg.subtype === 'init' && msg.session_id && msg.session_id !== currentSessionId) {
-                   // Fall through to processing below
-                } else {
-                   // ⚠️ 忽略所有其他消息 - 应该由会话特定监听器处理
+          // Parse global claude-output payload once and reuse across isolation checks and processing
+          let msg: ClaudeStreamMessage;
+          try {
+            msg = JSON.parse(messagePayload) as ClaudeStreamMessage;
+          } catch {
+            return;
+          }
 
-                   return;
-                }
-             } catch {
-                return;
-             }
+          if (hasAttachedSessionListeners) {
+            if (msg.type === 'system' && msg.subtype === 'init' && msg.session_id && msg.session_id !== currentSessionId) {
+              // Fall through to processing below
+            } else {
+              return;
+            }
           }
 
           // Attempt to extract session_id on the fly (for the very first init)
           try {
-            const msg = JSON.parse(messagePayload) as ClaudeStreamMessage;
 
             // 🔒 CRITICAL FIX #1: 使用 session_id 验证消息是否属于当前会话
             // 这是最重要的检查：如果消息包含 session_id，且我们已经有 claudeSessionId，
@@ -1463,7 +1487,7 @@ export function usePromptExecution(config: UsePromptExecutionConfig): UsePromptE
 
             // Always process the message if we haven't established a session yet
             // Or if it is the init message
-            handleStreamMessage(messagePayload, userInputTranslation || undefined);
+            handleStreamMessage(messagePayload, userInputTranslation || undefined, msg);
 
             if (msg.type === 'system' && msg.subtype === 'init' && msg.session_id) {
               // Cache model display name from init message for dynamic model selector

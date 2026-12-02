@@ -529,7 +529,7 @@
     "addFirstProvider": "添加第一个提供商",
     "editProvider": "编辑提供商",
     "providerName": "提供商名称",
-    "providerNamePlaceholder": "例如: OpenAI GPT-4",
+    "providerNamePlaceholder": "例如: OpenAI GPT-6",
     "apiUrl": "API 地址",
     "apiUrlPlaceholder": "例如: https://api.openai.com 或 http://localhost:3001",
     "apiUrlHint": "支持简化输入，系统会自动补全 /v1/chat/completions 等端点路径",
@@ -974,7 +974,7 @@
     "descriptionPlaceholderClaude": "例如：OpenAI 官方 API",
     "authTokenLabel": "认证 Token",
     "modelNameOptional": "模型名称",
-    "modelNamePlaceholder": "claude-3-5-sonnet-20241022 (可选)",
+    "modelNamePlaceholder": "claude-sonnet-5-5 (可选)",
     "modelNameHelp": "部分代理商需要指定特定的模型名称",
     "enableAutoApiKeyHelper": "自动生成 API Key Helper",
     "autoKeyHelperEnabled": "已启用：系统将根据认证Token自动生成 apiKeyHelper 命令（格式：echo 'your-token'）",
@@ -1042,6 +1042,8 @@
     "thinkingEffortMediumDesc": "平衡速度与思考深度",
     "thinkingEffortHigh": "思考: 高",
     "thinkingEffortHighDesc": "深度思考，推荐用于复杂任务",
+    "thinkingEffortXHigh": "思考: 极高",
+    "thinkingEffortXHighDesc": "超深度思考，适合长程复杂工程",
     "thinkingEffortMax": "思考: 最大",
     "thinkingEffortMaxDesc": "最大思考深度，适合最复杂的推理",
     "deepThinkingTokens": "Claude 将进行深度思考 (10K tokens)",
@@ -1216,7 +1218,17 @@
     "cancel": "取消",
     "deleteWarning": "您确定要删除此会话吗？此操作无法撤销。",
     "deselectAll": "取消全选",
-    "selectAllOnPage": "全选当前页"
+    "selectAllOnPage": "全选当前页",
+    "sessionCount": "{{count}} 个会话",
+    "sessionCountOne": "1 个会话",
+    "sessionCountFiltered": "{{count}} 个 {{engine}} 会话",
+    "hiddenCount": "{{count}} 个已隐藏",
+    "emptyTitle": "当前项目暂无会话",
+    "emptyFilteredTitle": "当前筛选下暂无 {{engine}} 会话",
+    "showAllSessions": "显示全部会话",
+    "searchPlaceholder": "搜索会话内容或 ID...",
+    "emptySearchTitle": "未找到包含“{{query}}”的会话",
+    "clearSearch": "清空搜索"
   },
   "sessionHeader": {
     "enterPathOrBrowse": "输入项目路径或点击浏览按钮选择",
@@ -1244,7 +1256,10 @@
     "projectLabel": "项目 {{projectName}}，包含 {{sessionCount}} 个会话，创建于 {{createdAt}}",
     "sessionStats": "会话统计",
     "hooksConfig": "钩子配置",
-    "deleteProject": "删除项目"
+    "deleteProject": "删除项目",
+    "searchPlaceholder": "搜索项目名称或路径...",
+    "noMatchingProjects": "未找到匹配的项目",
+    "clearSearch": "清空搜索"
   },
   "projectSettings": {
     "title": "项目设置",

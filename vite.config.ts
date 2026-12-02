@@ -45,21 +45,46 @@ export default defineConfig(async () => ({
     
     // Additional optimizations for smaller bundle size
     minify: 'esbuild',
-    target: 'es2015',
+    target: 'es2020',
     cssMinify: true,
-    
+
     rollupOptions: {
       output: {
-        // Manual chunks for better code splitting
-        manualChunks: {
-          // Vendor chunks
-          'react-vendor': ['react', 'react-dom'],
-          'ui-vendor': ['@radix-ui/react-dialog', '@radix-ui/react-dropdown-menu', '@radix-ui/react-select', '@radix-ui/react-tabs', '@radix-ui/react-tooltip', '@radix-ui/react-switch', '@radix-ui/react-popover'],
-          'editor-vendor': ['@uiw/react-md-editor'],
-          'syntax-vendor': ['react-syntax-highlighter'],
-          // Tauri and other utilities
-          'tauri': ['@tauri-apps/api', '@tauri-apps/plugin-dialog', '@tauri-apps/plugin-shell'],
-          'utils': ['clsx', 'tailwind-merge'],
+        // Function-based manual chunks avoid empty vendor bundles under pnpm/Vite
+        manualChunks(id) {
+          const normalizedId = id.replace(/\\/g, '/');
+          if (!normalizedId.includes('/node_modules/')) {
+            return undefined;
+          }
+
+          if (/\/node_modules\/(react|react-dom|scheduler)\//.test(normalizedId)) {
+            return 'react-vendor';
+          }
+          if (/\/node_modules\/@radix-ui\//.test(normalizedId)) {
+            return 'ui-vendor';
+          }
+          if (/\/node_modules\/@uiw\/react-md-editor\//.test(normalizedId)) {
+            return 'editor-vendor';
+          }
+          if (/\/node_modules\/react-syntax-highlighter\//.test(normalizedId)) {
+            return 'syntax-vendor';
+          }
+          if (/\/node_modules\/(framer-motion|motion-dom|motion-utils)\//.test(normalizedId)) {
+            return 'motion-vendor';
+          }
+          if (/\/node_modules\/lucide-react\//.test(normalizedId)) {
+            return 'icons-vendor';
+          }
+          if (/\/node_modules\/@tauri-apps\//.test(normalizedId)) {
+            return 'tauri';
+          }
+          if (/\/node_modules\/(i18next|react-i18next|i18next-browser-languagedetector)\//.test(normalizedId)) {
+            return 'i18n';
+          }
+          if (/\/node_modules\/(clsx|tailwind-merge|class-variance-authority)\//.test(normalizedId)) {
+            return 'utils';
+          }
+          return undefined;
         },
       },
     },

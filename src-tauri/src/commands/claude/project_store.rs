@@ -36,18 +36,18 @@ impl ProjectStore {
         let mut hidden_projects = self.load_hidden_projects()?;
 
         if projects_dir.exists() {
-            let entries = fs::read_dir(&projects_dir)
-                .map_err(|e| format!("Failed to read projects directory: {}", e))?;
+            let dir_entries: Vec<_> = fs::read_dir(&projects_dir)
+                .map_err(|e| format!("Failed to read projects directory: {}", e))?
+                .collect();
 
-            // Count total valid project directories first
-            let total_project_count = fs::read_dir(&projects_dir)
-                .map(|entries| {
-                    entries
-                        .filter_map(|e| e.ok())
-                        .filter(|e| e.path().is_dir())
-                        .count()
-                })
-                .unwrap_or(0);
+            // Count total valid project directories once
+            let total_project_count = dir_entries
+                .iter()
+                .filter_map(|e| e.as_ref().ok())
+                .filter(|e| e.path().is_dir())
+                .count();
+
+            let entries = dir_entries.into_iter();
 
             // Safety check: if hidden_projects would hide ALL projects, clear the hidden list
             // This prevents the "no projects found" issue caused by corrupted hidden_projects.json
@@ -636,38 +636,56 @@ fn get_project_path_from_sessions(project_dir: &Path) -> Result<String, String> 
             let path = entry.path();
             if path.is_file() && path.extension().and_then(|s| s.to_str()) == Some("jsonl") {
                 if let Ok(file) = fs::File::open(&path) {
-                    let reader = BufReader::new(file);
-                    // Read up to 10 lines to find cwd field
-                    for line_result in reader.lines().take(10) {
-                        if let Ok(line) = line_result {
-                            if let Ok(json) = serde_json::from_str::<serde_json::Value>(&line) {
-                                if let Some(cwd) = json.get("cwd").and_then(|v| v.as_str()) {
-                                    let cleaned_cwd = cwd.replace("\\\\", "\\");
+                    #[derive(serde::Deserialize)]
+                    struct CwdLine<'a> {
+                        #[serde(borrow)]
+                        cwd: Option<std::borrow::Cow<'a, str>>,
+                    }
 
-                                    // On macOS, avoid canonicalize() as it resolves symlinks and can cause
-                                    // path mismatches (e.g., /tmp -> /private/tmp, /var -> /private/var)
-                                    // Also, canonicalize() fails if the path doesn't exist (project moved/deleted)
-                                    #[cfg(target_os = "macos")]
-                                    let normalized_cwd = normalize_macos_path(&cleaned_cwd);
+                    let mut reader = BufReader::new(file);
+                    let mut line = String::with_capacity(512);
+                    // Read up to 10 lines to find cwd field without building full JSON Value DOMs
+                    for _ in 0..10 {
+                        line.clear();
+                        match reader.read_line(&mut line) {
+                            Ok(0) | Err(_) => break,
+                            Ok(_) => {
+                                let trimmed = line.trim();
+                                if trimmed.is_empty() {
+                                    continue;
+                                }
+                                if let Ok(parsed) = serde_json::from_str::<CwdLine<'_>>(trimmed) {
+                                    if let Some(cwd) = parsed.cwd.as_deref() {
+                                        let cleaned_cwd = cwd.replace("\\\\", "\\");
 
-                                    #[cfg(target_os = "windows")]
-                                    let normalized_cwd = Path::new(&cleaned_cwd)
-                                        .canonicalize()
-                                        .map(|p| {
-                                            let path_str = p.to_string_lossy().to_string();
-                                            // Remove Windows long path prefix (\\?\)
-                                            if path_str.starts_with("\\\\?\\") {
-                                                path_str[4..].to_string()
-                                            } else {
-                                                path_str
-                                            }
-                                        })
-                                        .unwrap_or_else(|_| cleaned_cwd.clone());
+                                        // On macOS, avoid canonicalize() as it resolves symlinks and can cause
+                                        // path mismatches (e.g., /tmp -> /private/tmp, /var -> /private/var)
+                                        // Also, canonicalize() fails if the path doesn't exist (project moved/deleted)
+                                        #[cfg(target_os = "macos")]
+                                        let normalized_cwd = normalize_macos_path(&cleaned_cwd);
 
-                                    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
-                                    let normalized_cwd = cleaned_cwd.clone();
+                                        #[cfg(target_os = "windows")]
+                                        let normalized_cwd = Path::new(&cleaned_cwd)
+                                            .canonicalize()
+                                            .map(|p| {
+                                                let path_str = p.to_string_lossy().to_string();
+                                                // Remove Windows long path prefix (\\?\)
+                                                if path_str.starts_with("\\\\?\\") {
+                                                    path_str[4..].to_string()
+                                                } else {
+                                                    path_str
+                                                }
+                                            })
+                                            .unwrap_or_else(|_| cleaned_cwd.clone());
 
-                                    return Ok(normalized_cwd);
+                                        #[cfg(not(any(
+                                            target_os = "macos",
+                                            target_os = "windows"
+                                        )))]
+                                        let normalized_cwd = cleaned_cwd.clone();
+
+                                        return Ok(normalized_cwd);
+                                    }
                                 }
                             }
                         }

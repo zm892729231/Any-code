@@ -8,8 +8,10 @@ import { getCachedModelNames } from "@/lib/modelNameParser";
  * session metadata still takes precedence when we know the exact model.
  */
 const DEFAULT_MODEL_NAMES: Record<string, string> = {
-  sonnet: "Claude Sonnet 5",
-  opus: "Claude Opus 5",
+  sonnet: "Claude Sonnet 5.5",
+  opus: "Claude Opus 5.5",
+  haiku: "Claude Haiku 5.5",
+  fable: "Claude Fable 5.2",
 };
 
 /**
@@ -21,6 +23,8 @@ export function getModels(): ModelConfig[] {
   const cached = getCachedModelNames();
   const sonnetName = cached["sonnet"] || DEFAULT_MODEL_NAMES.sonnet;
   const opusName = cached["opus"] || DEFAULT_MODEL_NAMES.opus;
+  const haikuName = cached["haiku"] || DEFAULT_MODEL_NAMES.haiku;
+  const fableName = cached["fable"] || DEFAULT_MODEL_NAMES.fable;
   const sonnet1mName = cached["sonnet"]
     ? `${cached["sonnet"]} 1M`
     : `${DEFAULT_MODEL_NAMES.sonnet} 1M`;
@@ -38,24 +42,24 @@ export function getModels(): ModelConfig[] {
     {
       id: "opus",
       name: opusName,
-      description: "Latest Opus alias for complex reasoning tasks",
+      description: "Latest Opus alias for complex agentic coding & reasoning",
       icon: <Sparkles className="h-4 w-4" />
     },
     {
       id: "fable",
-      name: "Claude Fable 5",
+      name: fableName,
       description: "Most capable alias; requires account availability and is unavailable with ZDR",
       icon: <Crown className="h-4 w-4" />
     },
     {
       id: "best",
       name: "Claude Best",
-      description: "Uses Fable 5 when available, otherwise the latest Opus model",
+      description: "Uses Fable 5.2 when available, otherwise the latest Opus model",
       icon: <Sparkles className="h-4 w-4" />
     },
     {
       id: "haiku",
-      name: "Claude Haiku 4.5",
+      name: haikuName,
       description: "Latest Haiku alias for fast and efficient tasks",
       icon: <Gauge className="h-4 w-4" />
     },
@@ -78,21 +82,51 @@ export function getModels(): ModelConfig[] {
       icon: <Crown className="h-4 w-4" />
     },
     {
+      id: "claude-fable-5-2",
+      name: "Claude Fable 5.2 (pinned)",
+      description: "Pinned Fable 5.2 API model (1M context); requires account availability",
+      icon: <Crown className="h-4 w-4" />
+    },
+    {
+      id: "claude-opus-5-5",
+      name: "Claude Opus 5.5 (pinned)",
+      description: "Pinned Opus 5.5 model (1M context) for long-running agentic coding",
+      icon: <Sparkles className="h-4 w-4" />
+    },
+    {
+      id: "claude-sonnet-5-5",
+      name: "Claude Sonnet 5.5 (pinned)",
+      description: "Pinned Sonnet 5.5 model (1M context) for balanced speed and intelligence",
+      icon: <Zap className="h-4 w-4" />
+    },
+    {
+      id: "claude-haiku-5-5",
+      name: "Claude Haiku 5.5 (pinned)",
+      description: "Pinned Haiku 5.5 model (1M context) for high-volume, low-latency tasks",
+      icon: <Gauge className="h-4 w-4" />
+    },
+    {
+      id: "claude-fable-5-1",
+      name: "Claude Fable 5.1 (pinned)",
+      description: "Pinned Fable 5.1 model with 1M context window",
+      icon: <Crown className="h-4 w-4" />
+    },
+    {
       id: "claude-fable-5",
       name: "Claude Fable 5 (pinned)",
-      description: "Pinned Fable 5 API model; requires account availability and is unavailable with ZDR",
+      description: "Pinned Fable 5 model with 1M context window",
       icon: <Crown className="h-4 w-4" />
     },
     {
       id: "claude-opus-5",
       name: "Claude Opus 5 (pinned)",
-      description: "Pinned 1M-context model for complex agentic coding",
+      description: "Pinned Opus 5 model with 1M context window",
       icon: <Sparkles className="h-4 w-4" />
     },
     {
       id: "claude-sonnet-5",
       name: "Claude Sonnet 5 (pinned)",
-      description: "Pinned 1M-context model for balanced speed and intelligence",
+      description: "Pinned Sonnet 5 model with 1M context window",
       icon: <Zap className="h-4 w-4" />
     },
     {
@@ -138,6 +172,12 @@ export function getModels(): ModelConfig[] {
       icon: <Gauge className="h-4 w-4" />
     },
     {
+      id: "claude-mythos-5-2",
+      name: "Claude Mythos 5.2 (restricted)",
+      description: "Restricted access; requires explicit Anthropic verification approval",
+      icon: <ShieldAlert className="h-4 w-4" />
+    },
+    {
       id: "claude-mythos-5",
       name: "Claude Mythos 5 (restricted)",
       description: "Project Glasswing only; requires explicit Anthropic approval",
@@ -164,8 +204,8 @@ export const MODELS: ModelConfig[] = getModels();
 
 /**
  * Thinking modes configuration
- * Claude Sonnet 5 自适应思考与努力级别
- * Controls thinking depth via CLAUDE_CODE_THINKING_EFFORT env var
+ * Claude 5.5 / 5.2 自适应思考与努力级别
+ * Controls thinking depth via CLAUDE_CODE_EFFORT_LEVEL env var
  *
  * Note: Names and descriptions are translation keys that will be resolved at runtime
  */
@@ -199,9 +239,16 @@ export const THINKING_MODES: ThinkingModeConfig[] = [
   },
   {
     id: "adaptive",
+    effort: "xhigh",
+    name: "promptInput.thinkingEffortXHigh",
+    description: "promptInput.thinkingEffortXHighDesc",
+    level: 4,
+  },
+  {
+    id: "adaptive",
     effort: "max",
     name: "promptInput.thinkingEffortMax",
     description: "promptInput.thinkingEffortMaxDesc",
-    level: 4,
+    level: 5,
   }
 ];

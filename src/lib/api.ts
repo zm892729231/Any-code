@@ -1,6 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { HooksConfiguration } from '@/types/hooks';
-import { HooksManager } from '@/lib/hooksManager';
 import { codexProviderPresets } from '@/config/codexProviderPresets';
 
 /** Process type for tracking in ProcessRegistry */
@@ -200,25 +199,6 @@ export interface RewindCapabilities {
   warning?: string;
   /** Prompt source indicator */
   source: "project" | "cli";
-}
-
-/**
- * Information about the safety of a git reset operation
- * Used to warn users when reverting might lose commits from other engines or user manual commits
- */
-export interface ResetSafetyInfo {
-  /** Number of commits that will be lost */
-  commitsToLose: number;
-  /** Whether there are commits from other engines (Claude/Codex/Gemini) */
-  hasOtherEngineCommits: boolean;
-  /** Whether there are user manual commits */
-  hasUserCommits: boolean;
-  /** List of commit summaries that will be lost (max 10) */
-  commitsSummary: string[];
-  /** Whether it's safe to proceed without warning */
-  safeToProceed: boolean;
-  /** Warning message if not safe */
-  warning: string | null;
 }
 
 /**
@@ -445,52 +425,6 @@ export interface MCPServerSpec {
 }
 
 /**
- * MCP 应用启用状态
- */
-export interface McpApps {
-  /** 是否在 Claude 中启用 */
-  claude: boolean;
-  /** 是否在 Codex 中启用 */
-  codex: boolean;
-  /** 是否在 Gemini 中启用 */
-  gemini: boolean;
-}
-
-/**
- * MCP 服务器（统一结构）
- */
-export interface McpServer {
-  /** 服务器 ID */
-  id: string;
-  /** 显示名称 */
-  name: string;
-  /** 服务器配置 */
-  server: MCPServerSpec;
-  /** 应用启用状态 */
-  apps: McpApps;
-  /** 描述 */
-  description?: string;
-  /** 主页 */
-  homepage?: string;
-  /** 文档链接 */
-  docs?: string;
-  /** 标签 */
-  tags?: string[];
-}
-
-/**
- * MCP 状态
- */
-export interface McpStatus {
-  /** 用户配置文件路径 */
-  user_config_path: string;
-  /** 配置文件是否存在 */
-  user_config_exists: boolean;
-  /** 服务器数量 */
-  server_count: number;
-}
-
-/**
  * 带启用状态的 MCP 服务器条目
  */
 export interface McpServerWithStatus {
@@ -505,37 +439,6 @@ export interface McpServerWithStatus {
 // ============================================================================
 // 旧版 MCP 类型（兼容性保留，后续可删除）
 // ============================================================================
-
-/**
- * @deprecated 使用 McpServer 代替
- */
-export interface MCPServer {
-  name: string;
-  transport: string;
-  command?: string;
-  args: string[];
-  env: Record<string, string>;
-  url?: string;
-  scope: string;
-  is_active: boolean;
-  status: ServerStatus;
-}
-
-/**
- * @deprecated
- */
-export interface ServerStatus {
-  running: boolean;
-  error?: string;
-  last_checked?: number;
-}
-
-/**
- * MCP configuration for project scope (.mcp.json)
- */
-export interface MCPProjectConfig {
-  mcpServers: Record<string, MCPServerConfig>;
-}
 
 /**
  * Individual server configuration in .mcp.json
@@ -555,15 +458,6 @@ export interface SavedImageResult {
   success: boolean;
   file_path?: string;
   error?: string;
-}
-
-/**
- * Result of adding a server
- */
-export interface AddServerResult {
-  success: boolean;
-  message: string;
-  server_name?: string;
 }
 
 /**
@@ -589,28 +483,6 @@ export interface TranslationCacheStats {
 
 
 /**
- * Auto-compact configuration
- */
-export interface AutoCompactConfig {
-  /** Enable automatic compaction */
-  enabled: boolean;
-  /** Maximum context tokens before triggering compaction */
-  max_context_tokens: number;
-  /** Threshold percentage to trigger compaction (0.0-1.0) */
-  compaction_threshold: number;
-  /** Minimum time between compactions in seconds */
-  min_compaction_interval: number;
-  /** Strategy for compaction */
-  compaction_strategy: CompactionStrategy;
-  /** Whether to preserve recent messages */
-  preserve_recent_messages: boolean;
-  /** Number of recent messages to preserve */
-  preserve_message_count: number;
-  /** Custom compaction instructions */
-  custom_instructions?: string;
-}
-
-/**
  * Compaction strategies
  */
 export type CompactionStrategy =
@@ -618,20 +490,6 @@ export type CompactionStrategy =
   | 'Aggressive'
   | 'Conservative'
   | { Custom: string };
-
-/**
- * Session context information
- */
-export interface SessionContext {
-  session_id: string;
-  project_path: string;
-  current_tokens: number;
-  message_count: number;
-  last_compaction?: string; // ISO timestamp
-  compaction_count: number;
-  model: string;
-  status: SessionStatus;
-}
 
 /**
  * Session status
@@ -642,27 +500,6 @@ export type SessionStatus =
   | 'CompactionPending'
   | 'Compacting'
   | { CompactionFailed: string };
-
-/**
- * Auto-compact status information
- */
-export interface AutoCompactStatus {
-  enabled: boolean;
-  is_monitoring: boolean;
-  sessions_count: number;
-  total_compactions: number;
-  max_context_tokens: number;
-  compaction_threshold: number;
-}
-
-/**
- * Import result for multiple servers
- */
-export interface ImportResult {
-  imported_count: number;
-  failed_count: number;
-  servers: ImportServerResult[];
-}
 
 /**
  * Result for individual server import
@@ -838,20 +675,6 @@ export const api = {
       return await invoke<ClaudeSettings>("get_claude_settings");
     } catch (error) {
       console.error("Failed to get Claude settings:", error);
-      throw error;
-    }
-  },
-
-  /**
-   * Opens a new Claude Code session
-   * @param path - Optional path to open the session in
-   * @returns Promise resolving when the session is opened
-   */
-  async openNewSession(path?: string): Promise<string> {
-    try {
-      return await invoke<string>("open_new_session", { path });
-    } catch (error) {
-      console.error("Failed to open new session:", error);
       throw error;
     }
   },
@@ -1131,15 +954,6 @@ export const api = {
   },
 
   /**
-   * Gets live output from a Claude session
-   * @param sessionId - The session ID to get output for
-   * @returns Promise resolving to the current live output
-   */
-  async getClaudeSessionOutput(sessionId: string): Promise<string> {
-    return invoke("get_claude_session_output", { sessionId });
-  },
-
-  /**
    * Lists files and directories in a given path
    */
   async listDirectoryContents(directoryPath: string): Promise<FileEntry[]> {
@@ -1277,244 +1091,13 @@ export const api = {
   // MCP SERVER OPERATIONS
   // ============================================================================
 
-  /**
-   * Adds a new MCP server
-   */
-  async mcpAdd(
-    name: string,
-    transport: string,
-    command?: string,
-    args: string[] = [],
-    env: Record<string, string> = {},
-    url?: string,
-    scope: string = "local"
-  ): Promise<AddServerResult> {
-    try {
-      return await invoke<AddServerResult>("mcp_add", {
-        name,
-        transport,
-        command,
-        args,
-        env,
-        url,
-        scope
-      });
-    } catch (error) {
-      console.error("Failed to add MCP server:", error);
-      throw error;
-    }
-  },
-
-  /**
-   * Lists all configured MCP servers
-   */
-  async mcpList(): Promise<MCPServer[]> {
-    try {
-      return await invoke<MCPServer[]>("mcp_list");
-    } catch (error) {
-      console.error("API: Failed to list MCP servers:", error);
-      throw error;
-    }
-  },
-
-  /**
-   * Gets details for a specific MCP server
-   */
-  async mcpGet(name: string): Promise<MCPServer> {
-    try {
-      return await invoke<MCPServer>("mcp_get", { name });
-    } catch (error) {
-      console.error("Failed to get MCP server:", error);
-      throw error;
-    }
-  },
-
-  /**
-   * Removes an MCP server
-   */
-  async mcpRemove(name: string): Promise<string> {
-    try {
-      return await invoke<string>("mcp_remove", { name });
-    } catch (error) {
-      console.error("Failed to remove MCP server:", error);
-      throw error;
-    }
-  },
-
-  /**
-   * Adds an MCP server from JSON configuration
-   */
-  async mcpAddJson(name: string, jsonConfig: string, scope: string = "local"): Promise<AddServerResult> {
-    try {
-      return await invoke<AddServerResult>("mcp_add_json", { name, jsonConfig, scope });
-    } catch (error) {
-      console.error("Failed to add MCP server from JSON:", error);
-      throw error;
-    }
-  },
-
-  /**
-   * Imports MCP servers from Claude Desktop
-   */
-  async mcpAddFromClaudeDesktop(scope: string = "local"): Promise<ImportResult> {
-    try {
-      return await invoke<ImportResult>("mcp_add_from_claude_desktop", { scope });
-    } catch (error) {
-      console.error("Failed to import from Claude Desktop:", error);
-      throw error;
-    }
-  },
-
-  /**
-   * Starts Claude Code as an MCP server
-   */
-  async mcpServe(): Promise<string> {
-    try {
-      return await invoke<string>("mcp_serve");
-    } catch (error) {
-      console.error("Failed to start MCP server:", error);
-      throw error;
-    }
-  },
-
-  /**
-   * Tests connection to an MCP server
-   */
-  async mcpTestConnection(name: string): Promise<string> {
-    try {
-      return await invoke<string>("mcp_test_connection", { name });
-    } catch (error) {
-      console.error("Failed to test MCP connection:", error);
-      throw error;
-    }
-  },
-
-  /**
-   * Exports MCP server configuration from .claude.json
-   */
-  async mcpExportConfig(): Promise<string> {
-    try {
-      return await invoke<string>("mcp_export_config");
-    } catch (error) {
-      console.error("Failed to export MCP configuration:", error);
-      throw error;
-    }
-  },
-
-  /**
-   * Resets project-scoped server approval choices
-   */
-  async mcpResetProjectChoices(): Promise<string> {
-    try {
-      return await invoke<string>("mcp_reset_project_choices");
-    } catch (error) {
-      console.error("Failed to reset project choices:", error);
-      throw error;
-    }
-  },
-
-  /**
-   * Gets the status of MCP servers
-   */
-  async mcpGetServerStatus(): Promise<Record<string, ServerStatus>> {
-    try {
-      return await invoke<Record<string, ServerStatus>>("mcp_get_server_status");
-    } catch (error) {
-      console.error("Failed to get server status:", error);
-      throw error;
-    }
-  },
-
-  /**
-   * Reads .mcp.json from the current project
-   */
-  async mcpReadProjectConfig(projectPath: string): Promise<MCPProjectConfig> {
-    try {
-      return await invoke<MCPProjectConfig>("mcp_read_project_config", { projectPath });
-    } catch (error) {
-      console.error("Failed to read project MCP config:", error);
-      throw error;
-    }
-  },
-
-  /**
-   * Saves .mcp.json to the current project
-   */
-  async mcpSaveProjectConfig(projectPath: string, config: MCPProjectConfig): Promise<string> {
-    try {
-      return await invoke<string>("mcp_save_project_config", { projectPath, config });
-    } catch (error) {
-      console.error("Failed to save project MCP config:", error);
-      throw error;
-    }
-  },
-
   // ============================================================================
   // MCP 多应用支持方法（新版）
   // ============================================================================
 
-  /**
-   * 获取 Claude MCP 配置状态
-   */
-  async mcpGetStatus(): Promise<McpStatus> {
-    try {
-      return await invoke<McpStatus>("mcp_get_claude_status");
-    } catch (error) {
-      console.error("Failed to get MCP status:", error);
-      throw error;
-    }
-  },
-
-  /**
-   * 获取所有 MCP 服务器（从 Claude 配置）
-   * @deprecated 使用 mcpGetUnifiedServers 获取真实的多应用状态
-   */
-  async mcpGetAllServers(): Promise<Record<string, MCPServerSpec>> {
-    try {
-      return await invoke<Record<string, MCPServerSpec>>("mcp_get_all_servers");
-    } catch (error) {
-      console.error("Failed to get all MCP servers:", error);
-      throw error;
-    }
-  },
-
-  /**
-   * 获取所有应用的 MCP 服务器统一视图（推荐）
-   *
-   * 返回合并后的服务器列表，每个服务器的 apps 字段显示真实的启用状态
-   * @deprecated 使用 mcpGetEngineServers 代替，按引擎独立管理
-   */
-  async mcpGetUnifiedServers(): Promise<Record<string, McpServer>> {
-    try {
-      return await invoke<Record<string, McpServer>>("mcp_get_unified_servers");
-    } catch (error) {
-      console.error("Failed to get unified MCP servers:", error);
-      throw error;
-    }
-  },
-
   // ============================================================================
   // 多引擎独立隔离控制 API（新设计）
   // ============================================================================
-
-  /**
-   * 获取指定引擎的 MCP 服务器列表
-   *
-   * @param engine 引擎名称（"claude" | "codex" | "gemini"）
-   * @returns 该引擎的 MCP 服务器映射
-   */
-  async mcpGetEngineServers(
-    engine: "claude" | "codex" | "gemini"
-  ): Promise<Record<string, MCPServerSpec>> {
-    try {
-      return await invoke<Record<string, MCPServerSpec>>("mcp_get_engine_servers", {
-        engine,
-      });
-    } catch (error) {
-      console.error(`Failed to get ${engine} MCP servers:`, error);
-      throw error;
-    }
-  },
 
   /**
    * 在指定引擎中添加或更新 MCP 服务器
@@ -1608,125 +1191,6 @@ export const api = {
       });
     } catch (error) {
       console.error(`Failed to get ${engine} MCP servers with status:`, error);
-      throw error;
-    }
-  },
-
-  /**
-   * 添加或更新 MCP 服务器（支持多应用）
-   */
-  async mcpUpsertServer(
-    id: string,
-    name: string,
-    serverSpec: MCPServerSpec,
-    apps: McpApps
-  ): Promise<string> {
-    try {
-      return await invoke<string>("mcp_upsert_server", {
-        id,
-        name,
-        serverSpec,
-        apps,
-      });
-    } catch (error) {
-      console.error("Failed to upsert MCP server:", error);
-      throw error;
-    }
-  },
-
-  /**
-   * 删除 MCP 服务器（从所有应用）
-   */
-  async mcpDeleteServer(id: string, apps: McpApps): Promise<string> {
-    try {
-      return await invoke<string>("mcp_delete_server", { id, apps });
-    } catch (error) {
-      console.error("Failed to delete MCP server:", error);
-      throw error;
-    }
-  },
-
-  /**
-   * 切换 MCP 服务器在指定应用的启用状态
-   */
-  async mcpToggleApp(
-    id: string,
-    serverSpec: MCPServerSpec,
-    app: string,
-    enabled: boolean
-  ): Promise<string> {
-    try {
-      return await invoke<string>("mcp_toggle_app", {
-        id,
-        serverSpec,
-        app,
-        enabled,
-      });
-    } catch (error) {
-      console.error("Failed to toggle MCP app:", error);
-      throw error;
-    }
-  },
-
-  /**
-   * 从指定应用导入 MCP 服务器
-   */
-  async mcpImportFromApp(app: string): Promise<string[]> {
-    try {
-      return await invoke<string[]>("mcp_import_from_app", { app });
-    } catch (error) {
-      console.error("Failed to import from app:", error);
-      throw error;
-    }
-  },
-
-  /**
-   * 验证命令是否在 PATH 中可用
-   */
-  async mcpValidateCommand(cmd: string): Promise<boolean> {
-    try {
-      return await invoke<boolean>("mcp_validate_command", { cmd });
-    } catch (error) {
-      console.error("Failed to validate command:", error);
-      throw error;
-    }
-  },
-
-  /**
-   * 读取 Claude MCP 配置文本内容
-   */
-  async mcpReadClaudeConfig(): Promise<string | null> {
-    try {
-      return await invoke<string | null>("mcp_read_claude_config");
-    } catch (error) {
-      console.error("Failed to read Claude MCP config:", error);
-      throw error;
-    }
-  },
-
-  /**
-   * Get the stored Claude binary path from settings
-   * @returns Promise resolving to the path if set, null otherwise
-   */
-  async getClaudeBinaryPath(): Promise<string | null> {
-    try {
-      return await invoke<string | null>("get_claude_binary_path");
-    } catch (error) {
-      console.error("Failed to get Claude binary path:", error);
-      throw error;
-    }
-  },
-
-  /**
-   * Set the Claude binary path in settings
-   * @param path - The absolute path to the Claude binary
-   * @returns Promise resolving when the path is saved
-   */
-  async setClaudeBinaryPath(path: string): Promise<void> {
-    try {
-      return await invoke<void>("set_claude_binary_path", { path });
-    } catch (error) {
-      console.error("Failed to set Claude binary path:", error);
       throw error;
     }
   },
@@ -1902,40 +1366,6 @@ export const api = {
     }
   },
 
-  /**
-   * Validate a hook command syntax
-   * @param command - The shell command to validate
-   * @returns Promise resolving to validation result
-   */
-  async validateHookCommand(command: string): Promise<{ valid: boolean; message: string }> {
-    try {
-      return await invoke<{ valid: boolean; message: string }>("validate_hook_command", { command });
-    } catch (error) {
-      console.error("Failed to validate hook command:", error);
-      throw error;
-    }
-  },
-
-  /**
-   * Get merged hooks configuration (respecting priority)
-   * @param projectPath - The project path
-   * @returns Promise resolving to merged hooks configuration
-   */
-  async getMergedHooksConfig(projectPath: string): Promise<HooksConfiguration> {
-    try {
-      const [userHooks, projectHooks, localHooks] = await Promise.all([
-        this.getHooksConfig('user'),
-        this.getHooksConfig('project', projectPath),
-        this.getHooksConfig('local', projectPath)
-      ]);
-
-      return HooksManager.mergeConfigs(userHooks, projectHooks, localHooks);
-    } catch (error) {
-      console.error("Failed to get merged hooks config:", error);
-      throw error;
-    }
-  },
-
 
   /**
    * Set custom Claude CLI path
@@ -1947,19 +1377,6 @@ export const api = {
       return await invoke<void>("set_custom_claude_path", { customPath });
     } catch (error) {
       console.error("Failed to set custom Claude path:", error);
-      throw error;
-    }
-  },
-
-  /**
-   * Get current Claude CLI path (custom or auto-detected)
-   * @returns Promise resolving to current Claude CLI path
-   */
-  async getClaudePath(): Promise<string> {
-    try {
-      return await invoke<string>("get_claude_path");
-    } catch (error) {
-      console.error("Failed to get Claude path:", error);
       throw error;
     }
   },
@@ -2115,20 +1532,6 @@ export const api = {
       return await invoke<string>("delete_provider_config", { id });
     } catch (error) {
       console.error("Failed to delete provider config:", error);
-      throw error;
-    }
-  },
-
-  /**
-   * Gets a single provider configuration by ID
-   * @param id - The ID of the provider configuration to get
-   * @returns Promise resolving to provider configuration
-   */
-  async getProviderConfig(id: string): Promise<ProviderConfig> {
-    try {
-      return await invoke<ProviderConfig>("get_provider_config", { id });
-    } catch (error) {
-      console.error("Failed to get provider config:", error);
       throw error;
     }
   },
@@ -2405,200 +1808,7 @@ export const api = {
     }
   },
 
-  /**
-   * Initializes the translation service
-   * @param config - Optional translation configuration
-   * @returns Promise resolving to success message
-   */
-  async initTranslationService(config?: TranslationConfig): Promise<string> {
-    try {
-      return await invoke<string>("init_translation_service_command", { config });
-    } catch (error) {
-      console.error("Failed to initialize translation service:", error);
-      throw error;
-    }
-  },
-
   // Auto-Compact Context Management API methods
-
-  /**
-   * Initializes the auto-compact manager
-   * @returns Promise resolving when manager is initialized
-   */
-  async initAutoCompactManager(): Promise<void> {
-    try {
-      return await invoke<void>("init_auto_compact_manager");
-    } catch (error) {
-      console.error("Failed to initialize auto-compact manager:", error);
-      throw error;
-    }
-  },
-
-  /**
-   * Registers a Claude session for auto-compact monitoring
-   * @param sessionId - The session ID to register
-   * @param projectPath - The project path
-   * @param model - The model being used
-   * @returns Promise resolving when session is registered
-   */
-  async registerAutoCompactSession(sessionId: string, projectPath: string, model: string): Promise<void> {
-    try {
-      return await invoke<void>("register_auto_compact_session", { sessionId, projectPath, model });
-    } catch (error) {
-      console.error("Failed to register auto-compact session:", error);
-      throw error;
-    }
-  },
-
-  /**
-   * Updates session token count and checks for auto-compact trigger
-   * @param sessionId - The session ID
-   * @param tokenCount - Current token count
-   * @returns Promise resolving to whether compaction was triggered
-   */
-  async updateSessionContext(sessionId: string, tokenCount: number): Promise<boolean> {
-    try {
-      return await invoke<boolean>("update_session_context", { sessionId, tokenCount });
-    } catch (error) {
-      console.error("Failed to update session context:", error);
-      throw error;
-    }
-  },
-
-  /**
-   * Manually triggers compaction for a session
-   * @param sessionId - The session ID
-   * @param customInstructions - Optional custom compaction instructions
-   * @returns Promise resolving when compaction is complete
-   */
-  async triggerManualCompaction(sessionId: string, customInstructions?: string): Promise<void> {
-    try {
-      return await invoke<void>("trigger_manual_compaction", { sessionId, customInstructions });
-    } catch (error) {
-      console.error("Failed to trigger manual compaction:", error);
-      throw error;
-    }
-  },
-
-  /**
-   * Gets the current auto-compact configuration
-   * @returns Promise resolving to the configuration
-   */
-  async getAutoCompactConfig(): Promise<AutoCompactConfig> {
-    try {
-      return await invoke<AutoCompactConfig>("get_auto_compact_config");
-    } catch (error) {
-      console.error("Failed to get auto-compact config:", error);
-      throw error;
-    }
-  },
-
-  /**
-   * Updates the auto-compact configuration
-   * @param config - The new configuration
-   * @returns Promise resolving when configuration is updated
-   */
-  async updateAutoCompactConfig(config: AutoCompactConfig): Promise<void> {
-    try {
-      return await invoke<void>("update_auto_compact_config", { config });
-    } catch (error) {
-      console.error("Failed to update auto-compact config:", error);
-      throw error;
-    }
-  },
-
-  /**
-   * Gets session context statistics
-   * @param sessionId - The session ID
-   * @returns Promise resolving to session context information
-   */
-  async getSessionContextStats(sessionId: string): Promise<SessionContext | null> {
-    try {
-      return await invoke<SessionContext | null>("get_session_context_stats", { sessionId });
-    } catch (error) {
-      console.error("Failed to get session context stats:", error);
-      throw error;
-    }
-  },
-
-  /**
-   * Gets all monitored sessions
-   * @returns Promise resolving to array of session contexts
-   */
-  async getAllMonitoredSessions(): Promise<SessionContext[]> {
-    try {
-      return await invoke<SessionContext[]>("get_all_monitored_sessions");
-    } catch (error) {
-      console.error("Failed to get monitored sessions:", error);
-      throw error;
-    }
-  },
-
-  /**
-   * Unregisters session from auto-compact monitoring
-   * @param sessionId - The session ID to unregister
-   * @returns Promise resolving when session is unregistered
-   */
-  async unregisterAutoCompactSession(sessionId: string): Promise<void> {
-    try {
-      return await invoke<void>("unregister_auto_compact_session", { sessionId });
-    } catch (error) {
-      console.error("Failed to unregister auto-compact session:", error);
-      throw error;
-    }
-  },
-
-  /**
-   * Stops auto-compact monitoring
-   * @returns Promise resolving when monitoring is stopped
-   */
-  async stopAutoCompactMonitoring(): Promise<void> {
-    try {
-      return await invoke<void>("stop_auto_compact_monitoring");
-    } catch (error) {
-      console.error("Failed to stop auto-compact monitoring:", error);
-      throw error;
-    }
-  },
-
-  /**
-   * Starts auto-compact monitoring
-   * @returns Promise resolving when monitoring is started
-   */
-  async startAutoCompactMonitoring(): Promise<void> {
-    try {
-      return await invoke<void>("start_auto_compact_monitoring");
-    } catch (error) {
-      console.error("Failed to start auto-compact monitoring:", error);
-      throw error;
-    }
-  },
-
-  /**
-   * Gets auto-compact status and statistics
-   * @returns Promise resolving to status information
-   */
-  async getAutoCompactStatus(): Promise<AutoCompactStatus> {
-    try {
-      return await invoke<AutoCompactStatus>("get_auto_compact_status");
-    } catch (error) {
-      console.error("Failed to get auto-compact status:", error);
-      throw error;
-    }
-  },
-
-  /**
-   * Gets active sessions information
-   * @returns Promise resolving to array of active session info
-   */
-  async getActiveSessions(): Promise<any[]> {
-    try {
-      return await invoke("get_active_sessions");
-    } catch (error) {
-      console.error('Failed to get active sessions:', error);
-      throw error;
-    }
-  },
 
   // Subagent Management & Specialization API methods
 
@@ -2611,81 +1821,7 @@ export const api = {
 
   // Enhanced Hooks Automation API methods
 
-  /**
-   * Triggers a hook event with context
-   * @param event - The hook event name
-   * @param context - The hook execution context
-   * @returns Promise resolving to hook chain execution result
-   */
-  async triggerHookEvent(event: string, context: any): Promise<any> {
-    try {
-      return await invoke<any>("trigger_hook_event", { event, context });
-    } catch (error) {
-      console.error("Failed to trigger hook event:", error);
-      throw error;
-    }
-  },
-
-  /**
-   * Tests a hook condition expression
-   * @param condition - The condition expression to test
-   * @param context - The hook context for evaluation
-   * @returns Promise resolving to whether condition is true
-   */
-  async testHookCondition(condition: string, context: any): Promise<boolean> {
-    try {
-      return await invoke<boolean>("test_hook_condition", { condition, context });
-    } catch (error) {
-      console.error("Failed to test hook condition:", error);
-      throw error;
-    }
-  },
-
-  /**
-   * Executes pre-commit code review hook with intelligent decision making
-   * @param projectPath - The project path to review
-   * @param config - Optional configuration for the review hook
-   * @returns Promise resolving to commit decision
-   */
-  async executePreCommitReview(
-    projectPath: string,
-    config?: import('@/types/enhanced-hooks').PreCommitCodeReviewConfig
-  ): Promise<import('@/types/enhanced-hooks').CommitDecision> {
-    try {
-      return await invoke<import('@/types/enhanced-hooks').CommitDecision>("execute_pre_commit_review", {
-        projectPath,
-        config
-      });
-    } catch (error) {
-      console.error("Failed to execute pre-commit review:", error);
-      throw error;
-    }
-  },
-
   // ==================== Checkpoint API Methods ====================
-
-  /**
-  /**
-   * Tracks a batch of messages for a session for checkpointing
-   */
-  async trackSessionMessages(
-    sessionId: string,
-    projectId: string,
-    projectPath: string,
-    messages: string[]
-  ): Promise<void> {
-    try {
-      return await invoke<void>("track_session_messages", {
-        sessionId,
-        projectId,
-        projectPath,
-        messages
-      });
-    } catch (error) {
-      console.error("Failed to track session messages:", error);
-      throw error;
-    }
-  },
 
   // ==================== Prompt Revert System ====================
 
@@ -2698,36 +1834,6 @@ export const api = {
     } catch (error) {
       console.error("Failed to check/init Git:", error);
       return false;
-    }
-  },
-
-  /**
-   * Check if a git reset operation is safe
-   * This prevents accidentally reverting to a much older version when
-   * multiple engines or user manual commits are involved
-   */
-  async checkResetSafety(
-    projectPath: string,
-    targetCommit: string,
-    currentEngine: string
-  ): Promise<ResetSafetyInfo> {
-    try {
-      return await invoke<ResetSafetyInfo>("check_reset_safety", {
-        projectPath,
-        targetCommit,
-        currentEngine,
-      });
-    } catch (error) {
-      console.error("Failed to check reset safety:", error);
-      // Return a safe default that allows proceeding
-      return {
-        commitsToLose: 0,
-        hasOtherEngineCommits: false,
-        hasUserCommits: false,
-        commitsSummary: [],
-        safeToProceed: true,
-        warning: null,
-      };
     }
   },
 
@@ -2821,26 +1927,6 @@ export const api = {
       });
     } catch (error) {
       console.error("Failed to get prompt list:", error);
-      return [];
-    }
-  },
-
-  /**
-   * Get unified prompt list with git records enriched from .git-records.json
-   * Combines .jsonl prompts (all messages) with git records (hash-based mapping)
-   * This includes both project interface prompts (with git records) and CLI prompts (without git records)
-   */
-  async getUnifiedPromptList(
-    sessionId: string,
-    projectId: string
-  ): Promise<PromptRecord[]> {
-    try {
-      return await invoke<PromptRecord[]>("get_unified_prompt_list", {
-        sessionId,
-        projectId
-      });
-    } catch (error) {
-      console.error("Failed to get unified prompt list:", error);
       return [];
     }
   },
@@ -2958,30 +2044,6 @@ export const api = {
   },
 
   /**
-   * Read a subagent file
-   */
-  async readSubagent(filePath: string): Promise<string> {
-    try {
-      return await invoke<string>("read_subagent", { filePath });
-    } catch (error) {
-      console.error("Failed to read subagent:", error);
-      throw error;
-    }
-  },
-
-  /**
-   * Read a skill file
-   */
-  async readSkill(filePath: string): Promise<string> {
-    try {
-      return await invoke<string>("read_skill", { filePath });
-    } catch (error) {
-      console.error("Failed to read skill:", error);
-      throw error;
-    }
-  },
-
-  /**
    * Open agents directory in file explorer
    */
   async openAgentsDirectory(projectPath?: string): Promise<string> {
@@ -3076,37 +2138,6 @@ export const api = {
   },
 
   // ==================== Git Statistics ====================
-
-  /**
-   * Get Git diff statistics between commits
-   */
-  async getGitDiffStats(
-    projectPath: string,
-    fromCommit: string,
-    toCommit?: string
-  ): Promise<{ linesAdded: number; linesRemoved: number; filesChanged: number }> {
-    try {
-      return await invoke("get_git_diff_stats", { projectPath, fromCommit, toCommit });
-    } catch (error) {
-      console.error("Failed to get git diff stats:", error);
-      throw error;
-    }
-  },
-
-  /**
-   * Get code changes for current session
-   */
-  async getSessionCodeChanges(
-    projectPath: string,
-    sessionStartCommit: string
-  ): Promise<{ linesAdded: number; linesRemoved: number; filesChanged: number }> {
-    try {
-      return await invoke("get_session_code_changes", { projectPath, sessionStartCommit });
-    } catch (error) {
-      console.error("Failed to get session code changes:", error);
-      throw error;
-    }
-  },
 
   // ==================== OpenAI Codex Integration ====================
 
@@ -3408,19 +2439,6 @@ export const api = {
     } catch (error) {
       console.error("Failed to validate Codex path:", error);
       return false;
-    }
-  },
-
-  /**
-   * Scans for all possible Codex installation paths
-   * @returns Promise resolving to array of found paths
-   */
-  async scanCodexPaths(): Promise<string[]> {
-    try {
-      return await invoke<string[]>("scan_codex_paths");
-    } catch (error) {
-      console.error("Failed to scan Codex paths:", error);
-      return [];
     }
   },
 
@@ -3852,30 +2870,6 @@ export const api = {
     }
   },
 
-  /**
-   * Gets the Codex multi-agent configuration
-   */
-  async getCodexMultiAgentConfig(): Promise<{ enabled: boolean; subagentModel?: string; subagentReasoningEffort?: string }> {
-    try {
-      return await invoke("get_codex_multi_agent_config");
-    } catch (error) {
-      console.error("Failed to get Codex multi-agent config:", error);
-      throw error;
-    }
-  },
-
-  /**
-   * Sets the Codex multi-agent configuration
-   */
-  async setCodexMultiAgentConfig(config: { enabled: boolean; subagentModel?: string; subagentReasoningEffort?: string }): Promise<string> {
-    try {
-      return await invoke<string>("set_codex_multi_agent_config", { config });
-    } catch (error) {
-      console.error("Failed to set Codex multi-agent config:", error);
-      throw error;
-    }
-  },
-
   // ============================================================================
   // GEMINI PROVIDER MANAGEMENT
   // ============================================================================
@@ -4050,54 +3044,6 @@ export const api = {
     }
   },
 
-  /**
-   * Convert a Claude session to Codex format
-   * @param sessionId - The Claude session ID (UUID format)
-   * @param projectId - The project ID (directory name)
-   * @param projectPath - The project path
-   * @returns Promise resolving to conversion result
-   */
-  async convertClaudeToCodex(
-    sessionId: string,
-    projectId: string,
-    projectPath: string
-  ): Promise<ConversionResult> {
-    try {
-      return await invoke<ConversionResult>("convert_claude_to_codex", {
-        sessionId,
-        projectId,
-        projectPath,
-      });
-    } catch (error) {
-      console.error("Failed to convert Claude to Codex:", error);
-      throw error;
-    }
-  },
-
-  /**
-   * Convert a Codex session to Claude format
-   * @param sessionId - The Codex session ID (rollout-* format)
-   * @param projectId - The project ID (directory name)
-   * @param projectPath - The project path
-   * @returns Promise resolving to conversion result
-   */
-  async convertCodexToClaude(
-    sessionId: string,
-    projectId: string,
-    projectPath: string
-  ): Promise<ConversionResult> {
-    try {
-      return await invoke<ConversionResult>("convert_codex_to_claude", {
-        sessionId,
-        projectId,
-        projectPath,
-      });
-    } catch (error) {
-      console.error("Failed to convert Codex to Claude:", error);
-      throw error;
-    }
-  },
-
   // ==================== Google Gemini CLI Integration ====================
 
   /**
@@ -4110,19 +3056,6 @@ export const api = {
       return await invoke("execute_gemini", { options });
     } catch (error) {
       console.error("Failed to execute Gemini:", error);
-      throw error;
-    }
-  },
-
-  /**
-   * Cancels a running Gemini execution
-   * @param sessionId - Optional session ID to cancel (cancels all if not provided)
-   */
-  async cancelGemini(sessionId?: string): Promise<void> {
-    try {
-      await invoke("cancel_gemini", { sessionId });
-    } catch (error) {
-      console.error("Failed to cancel Gemini:", error);
       throw error;
     }
   },
@@ -4144,32 +3077,6 @@ export const api = {
   },
 
   /**
-   * Gets Gemini CLI configuration
-   * @returns Promise resolving to Gemini configuration
-   */
-  async getGeminiConfig(): Promise<import('@/types/gemini').GeminiConfig> {
-    try {
-      return await invoke("get_gemini_config");
-    } catch (error) {
-      console.error("Failed to get Gemini config:", error);
-      throw error;
-    }
-  },
-
-  /**
-   * Updates Gemini CLI configuration
-   * @param config - New configuration to apply
-   */
-  async updateGeminiConfig(config: import('@/types/gemini').GeminiConfig): Promise<void> {
-    try {
-      await invoke("update_gemini_config", { config });
-    } catch (error) {
-      console.error("Failed to update Gemini config:", error);
-      throw error;
-    }
-  },
-
-  /**
    * Gets available Gemini models
    * @returns Promise resolving to array of model information
    */
@@ -4185,20 +3092,6 @@ export const api = {
   // ============================================================================
   // Gemini Session History
   // ============================================================================
-
-  /**
-   * Gets session logs for a project (from logs.json)
-   * @param projectPath - Project path to get session logs for
-   * @returns Promise resolving to array of session logs
-   */
-  async getGeminiSessionLogs(projectPath: string): Promise<import('@/types/gemini').GeminiSessionLog[]> {
-    try {
-      return await invoke("get_gemini_session_logs", { projectPath });
-    } catch (error) {
-      console.error("Failed to get Gemini session logs:", error);
-      throw error;
-    }
-  },
 
   /**
    * Lists all sessions for a project (from chats/ directory)

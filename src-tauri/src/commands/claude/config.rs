@@ -15,10 +15,7 @@ use super::super::wsl_utils;
 use super::paths::{get_claude_dir, get_codex_dir};
 use super::platform;
 use super::{ClaudeMdFile, ClaudeSettings, ClaudeVersionStatus};
-use crate::commands::permission_config::{
-    ClaudeExecutionConfig, ClaudePermissionConfig, PermissionMode, ALL_TOOLS, DEVELOPMENT_TOOLS,
-    SAFE_TOOLS,
-};
+use crate::commands::permission_config::ClaudeExecutionConfig;
 
 #[tauri::command]
 pub async fn get_claude_settings() -> Result<ClaudeSettings, String> {
@@ -386,8 +383,8 @@ pub async fn save_claude_settings(settings: serde_json::Value) -> Result<String,
     Ok("Settings saved successfully".to_string())
 }
 
-/// Updates the thinking mode in settings.json using Claude 4.6 Adaptive Thinking
-/// Sets CLAUDE_CODE_THINKING_EFFORT env var and cleans up legacy MAX_THINKING_TOKENS
+/// Updates the thinking mode in settings.json using Claude Adaptive Thinking
+/// Sets CLAUDE_CODE_EFFORT_LEVEL env var and cleans up legacy MAX_THINKING_TOKENS / CLAUDE_CODE_THINKING_EFFORT
 #[tauri::command]
 pub async fn update_thinking_mode(enabled: bool, effort: Option<String>) -> Result<String, String> {
     log::info!(
@@ -425,17 +422,19 @@ pub async fn update_thinking_mode(enabled: bool, effort: Option<String>) -> Resu
         .as_object_mut()
         .ok_or("env is not an object")?;
 
-    // Update CLAUDE_CODE_THINKING_EFFORT (Claude 4.6 Adaptive Thinking)
+    // Update CLAUDE_CODE_EFFORT_LEVEL (Claude 5.5 / 5.2 / 4.x Adaptive Thinking)
     if enabled {
         let effort_value = effort.unwrap_or_else(|| "high".to_string());
         env_obj.insert(
-            "CLAUDE_CODE_THINKING_EFFORT".to_string(),
+            "CLAUDE_CODE_EFFORT_LEVEL".to_string(),
             serde_json::json!(effort_value),
         );
-        log::info!("Set CLAUDE_CODE_THINKING_EFFORT to {}", effort_value);
-    } else {
         env_obj.remove("CLAUDE_CODE_THINKING_EFFORT");
-        log::info!("Removed CLAUDE_CODE_THINKING_EFFORT from env");
+        log::info!("Set CLAUDE_CODE_EFFORT_LEVEL to {}", effort_value);
+    } else {
+        env_obj.remove("CLAUDE_CODE_EFFORT_LEVEL");
+        env_obj.remove("CLAUDE_CODE_THINKING_EFFORT");
+        log::info!("Removed CLAUDE_CODE_EFFORT_LEVEL from env");
     }
 
     // Clean up legacy fields
@@ -840,129 +839,6 @@ pub async fn update_claude_execution_config(
 
     log::info!("Updated Claude execution config");
     Ok(())
-}
-
-/// 重置Claude执行配置为默认值
-#[tauri::command]
-pub async fn reset_claude_execution_config(app: AppHandle) -> Result<(), String> {
-    let config = ClaudeExecutionConfig::default();
-    update_claude_execution_config(app, config).await
-}
-
-/// 获取当前权限配置
-#[tauri::command]
-pub async fn get_claude_permission_config(
-    app: AppHandle,
-) -> Result<ClaudePermissionConfig, String> {
-    let execution_config = get_claude_execution_config(app).await?;
-    Ok(execution_config.permissions)
-}
-
-/// 更新权限配置
-#[tauri::command]
-pub async fn update_claude_permission_config(
-    app: AppHandle,
-    permission_config: ClaudePermissionConfig,
-) -> Result<(), String> {
-    let mut execution_config = get_claude_execution_config(app.clone()).await?;
-    execution_config.permissions = permission_config;
-    update_claude_execution_config(app, execution_config).await
-}
-
-/// 获取预设权限配置选项
-#[tauri::command]
-pub async fn get_permission_presets() -> Result<serde_json::Value, String> {
-    let presets = serde_json::json!({
-        "development": {
-            "name": "开发模式",
-            "description": "允许所有开发工具，自动接受编辑",
-            "config": ClaudePermissionConfig::development_mode()
-        },
-        "safe": {
-            "name": "安全模式",
-            "description": "只允许读取操作，禁用危险工具",
-            "config": ClaudePermissionConfig::safe_mode()
-        },
-        "interactive": {
-            "name": "交互模式",
-            "description": "平衡的权限设置，需要确认编辑",
-            "config": ClaudePermissionConfig::interactive_mode()
-        },
-        "legacy": {
-            "name": "向后兼容",
-            "description": "保持原有的权限跳过行为",
-            "config": ClaudePermissionConfig::legacy_mode()
-        }
-    });
-
-    Ok(presets)
-}
-
-/// 获取可用工具列表
-#[tauri::command]
-pub async fn get_available_tools() -> Result<serde_json::Value, String> {
-    let tools = serde_json::json!({
-        "development_tools": DEVELOPMENT_TOOLS,
-        "safe_tools": SAFE_TOOLS,
-        "all_tools": ALL_TOOLS
-    });
-
-    Ok(tools)
-}
-
-/// 验证权限配置
-#[tauri::command]
-pub async fn validate_permission_config(
-    config: ClaudePermissionConfig,
-) -> Result<serde_json::Value, String> {
-    let mut validation_result = serde_json::json!({
-        "valid": true,
-        "warnings": [],
-        "errors": []
-    });
-
-    // 检查工具列表冲突
-    let allowed_set: std::collections::HashSet<_> = config.allowed_tools.iter().collect();
-    let disallowed_set: std::collections::HashSet<_> = config.disallowed_tools.iter().collect();
-
-    let conflicts: Vec<_> = allowed_set.intersection(&disallowed_set).collect();
-    if !conflicts.is_empty() {
-        validation_result["valid"] = serde_json::Value::Bool(false);
-        validation_result["errors"]
-            .as_array_mut()
-            .unwrap()
-            .push(serde_json::json!(format!(
-                "工具冲突: {} 同时在允许和禁止列表中",
-                conflicts
-                    .iter()
-                    .map(|s| s.as_str())
-                    .collect::<Vec<_>>()
-                    .join(", ")
-            )));
-    }
-
-    // 检查是否启用了危险跳过模式
-    if config.enable_dangerous_skip {
-        validation_result["warnings"]
-            .as_array_mut()
-            .unwrap()
-            .push(serde_json::json!(
-                "已启用危险权限跳过模式，这会绕过所有安全检查"
-            ));
-    }
-
-    // 检查读写权限组合
-    if config.permission_mode == PermissionMode::ReadOnly
-        && (config.allowed_tools.contains(&"Write".to_string())
-            || config.allowed_tools.contains(&"Edit".to_string()))
-    {
-        validation_result["warnings"]
-            .as_array_mut()
-            .unwrap()
-            .push(serde_json::json!("只读模式下允许写入工具可能导致冲突"));
-    }
-
-    Ok(validation_result)
 }
 
 /// Reads the AGENTS.md system prompt file from Codex directory

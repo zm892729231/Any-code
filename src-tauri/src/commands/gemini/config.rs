@@ -152,7 +152,7 @@ pub async fn update_gemini_config(config: GeminiConfig) -> Result<(), String> {
 }
 
 /// 获取可用 Gemini 模型
-/// 更新日期：2026 年 7 月
+/// 更新日期：2026 年 12 月
 #[tauri::command]
 pub async fn get_gemini_models() -> Result<Vec<GeminiModelInfo>, String> {
     Ok(vec![
@@ -160,13 +160,48 @@ pub async fn get_gemini_models() -> Result<Vec<GeminiModelInfo>, String> {
             id: "auto".to_string(),
             name: "Auto".to_string(),
             description: "由 Gemini CLI 为当前任务选择可用模型".to_string(),
-            context_window: 1_000_000,
+            context_window: 1_048_576,
             is_default: true,
+        },
+        GeminiModelInfo {
+            id: "gemini-4-hydrogen".to_string(),
+            name: "Gemini 4 Hydrogen".to_string(),
+            description: "高速日常编码与代理工作流模型，1M 统一上下文".to_string(),
+            context_window: 1_048_576,
+            is_default: false,
+        },
+        GeminiModelInfo {
+            id: "gemini-4-neon".to_string(),
+            name: "Gemini 4 Neon".to_string(),
+            description: "前沿智能与高速端到端完成能力，1M 统一上下文".to_string(),
+            context_window: 1_048_576,
+            is_default: false,
+        },
+        GeminiModelInfo {
+            id: "gemini-4-argon".to_string(),
+            name: "Gemini 4 Argon".to_string(),
+            description: "高效前沿推理模型，适合长程编码与分析，1M 统一上下文".to_string(),
+            context_window: 1_048_576,
+            is_default: false,
+        },
+        GeminiModelInfo {
+            id: "gemini-4-carbon".to_string(),
+            name: "Gemini 4 Carbon".to_string(),
+            description: "Gemini 4 旗舰级深度推理模型，1M 统一上下文".to_string(),
+            context_window: 1_048_576,
+            is_default: false,
+        },
+        GeminiModelInfo {
+            id: "gemini-3.8-flash".to_string(),
+            name: "Gemini 3.8 Flash".to_string(),
+            description: "升级版 Flash 主力模型，支持可调思考深度，1M 上下文".to_string(),
+            context_window: 1_048_576,
+            is_default: false,
         },
         GeminiModelInfo {
             id: "gemini-3.6-flash".to_string(),
             name: "Gemini 3.6 Flash".to_string(),
-            description: "稳定版，适合代理式编码与多模态任务".to_string(),
+            description: "上一代稳定版，适合代理式编码与多模态任务".to_string(),
             context_window: 1_048_576,
             is_default: false,
         },
@@ -187,21 +222,21 @@ pub async fn get_gemini_models() -> Result<Vec<GeminiModelInfo>, String> {
         GeminiModelInfo {
             id: "gemini-3.1-pro-preview".to_string(),
             name: "Gemini 3.1 Pro (Preview)".to_string(),
-            description: "Latest flagship model with 2M context (February 2026)".to_string(),
+            description: "Legacy flagship model with 2M context".to_string(),
             context_window: 2_000_000,
             is_default: false,
         },
         GeminiModelInfo {
             id: "gemini-3-flash".to_string(),
             name: "Gemini 3 Flash".to_string(),
-            description: "Fastest model for everyday coding".to_string(),
+            description: "Legacy Flash model for everyday coding".to_string(),
             context_window: 1_000_000,
             is_default: false,
         },
         GeminiModelInfo {
             id: "gemini-3-pro".to_string(),
             name: "Gemini 3 Pro".to_string(),
-            description: "Strong reasoning and coding capabilities".to_string(),
+            description: "Legacy Pro model for reasoning and coding".to_string(),
             context_window: 1_000_000,
             is_default: false,
         },

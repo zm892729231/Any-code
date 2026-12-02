@@ -4,7 +4,6 @@ pub mod clipboard;
 pub mod codex; // OpenAI Codex integration
 pub mod context_commands;
 pub mod context_manager;
-pub mod enhanced_hooks;
 pub mod extensions;
 pub mod file_operations;
 pub mod gemini; // Google Gemini CLI integration

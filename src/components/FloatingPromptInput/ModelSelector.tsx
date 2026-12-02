@@ -56,6 +56,7 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
           <div className="px-3 py-2 text-xs text-muted-foreground border-b border-border/50 mb-1">
             选择模型（点击星标设为新会话默认）
           </div>
+          <div className="max-h-[420px] overflow-y-auto">
           {availableModels.map((model) => (
             <button
               key={model.id}
@@ -98,6 +99,7 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
               </button>
             </button>
           ))}
+          </div>
         </div>
       }
       open={open}

@@ -18,6 +18,43 @@ import { api } from './api';
 // ============================================================================
 
 export const CLAUDE_PRICING = {
+  // Claude 5.5 / 5.2 系列
+  'claude-fable-5-2': {
+    input: 8.0,
+    output: 40.0,
+    cache_write: 10.0,
+    cache_read: 0.20,
+  },
+  'claude-mythos-5-2': {
+    input: 8.0,
+    output: 40.0,
+    cache_write: 10.0,
+    cache_read: 0.20,
+  },
+  'claude-opus-5-5': {
+    input: 4.0,
+    output: 20.0,
+    cache_write: 5.0,
+    cache_read: 0.20,
+  },
+  'claude-sonnet-5-5': {
+    input: 2.0,
+    output: 10.0,
+    cache_write: 2.50,
+    cache_read: 0.10,
+  },
+  'claude-haiku-5-5': {
+    input: 0.10,
+    output: 0.50,
+    cache_write: 0.125,
+    cache_read: 0.01,
+  },
+  'claude-fable-5-1': {
+    input: 10.0,
+    output: 50.0,
+    cache_write: 12.50,
+    cache_read: 0.25,
+  },
   // Claude 4.8 / 5 系列
   'claude-fable-5': {
     input: 10.0,
@@ -44,10 +81,10 @@ export const CLAUDE_PRICING = {
     cache_read: 0.50,
   },
   'claude-sonnet-5': {
-    input: 3.0,
-    output: 15.0,
-    cache_write: 3.75,
-    cache_read: 0.30,
+    input: 2.0,
+    output: 10.0,
+    cache_write: 2.50,
+    cache_read: 0.20,
   },
   // Claude 4.7 Series (Latest - May 2026)
   'claude-opus-4-7': {
@@ -121,10 +158,10 @@ export const CLAUDE_PRICING = {
   },
   // 榛樿鍊?(浣跨敤鏈€鏂?Sonnet 4.6 瀹氫环)
   'default': {
-    input: 3.0,
-    output: 15.0,
-    cache_write: 3.75,
-    cache_read: 0.30,
+    input: 2.0,
+    output: 10.0,
+    cache_write: 2.50,
+    cache_read: 0.10,
   }
 } as const;
 
@@ -135,6 +172,14 @@ export const CLAUDE_PRICING = {
 // ============================================================================
 
 export const CLAUDE_CONTEXT_WINDOWS = {
+  'claude-fable-5-2': 1_000_000,
+  'claude-mythos-5-2': 1_000_000,
+  'claude-opus-5-5': 1_000_000,
+  'claude-opus-5-5[1m]': 1_000_000,
+  'claude-sonnet-5-5': 1_000_000,
+  'claude-sonnet-5-5[1m]': 1_000_000,
+  'claude-haiku-5-5': 1_000_000,
+  'claude-fable-5-1': 1_000_000,
   'claude-fable-5': 1_000_000,
   'claude-mythos-5': 1_000_000,
   'claude-opus-5': 1_000_000,
@@ -159,7 +204,7 @@ export const CLAUDE_CONTEXT_WINDOWS = {
   // Claude 4.1 Series
   'claude-opus-4-1': 200000,
   'claude-opus-4-1-20250805': 200000,
-  'default': 200000,
+  'default': 1_000_000,
   // 榛樿鍊?  'default': 200000,
 } as const;
 
@@ -169,6 +214,14 @@ export const CLAUDE_CONTEXT_WINDOWS = {
 // ============================================================================
 
 export const CODEX_CONTEXT_WINDOWS = {
+  'gpt-6.2-astra': 1_050_000,
+  'gpt-6.2-sol': 1_050_000,
+  'gpt-6.1-sol': 1_050_000,
+  'gpt-6.1-terra': 1_050_000,
+  'gpt-6-astra': 1_050_000,
+  'gpt-6-sol': 1_050_000,
+  'gpt-6-terra': 1_050_000,
+  'gpt-6-luna': 1_050_000,
   'gpt-5.6-sol': 1_050_000,
   'gpt-5.6-terra': 1_050_000,
   'gpt-5.6-luna': 1_050_000,
@@ -191,7 +244,7 @@ export const CODEX_CONTEXT_WINDOWS = {
   'codex-mini-latest': 272000,
   // o4-mini (Codex 搴曞眰妯″瀷)
   'o4-mini': 128000,
-  'default': 400000,
+  'default': 1_050_000,
   // 榛樿鍊?  'default': 400000,
 } as const;
 
@@ -202,7 +255,13 @@ export const CODEX_CONTEXT_WINDOWS = {
 // ============================================================================
 
 export const GEMINI_CONTEXT_WINDOWS = {
-  'auto': 1_000_000,
+  'auto': 1_048_576,
+  'gemini-4-carbon': 1_048_576,
+  'gemini-4-argon': 1_048_576,
+  'gemini-4-neon': 1_048_576,
+  'gemini-4-hydrogen': 1_048_576,
+  'gemini-3.8-flash': 1_048_576,
+  'gemini-3.7-flash': 1_048_576,
   'gemini-3.6-flash': 1_048_576,
   'gemini-3.5-flash': 1_048_576,
   'gemini-3.5-flash-lite': 1_048_576,
@@ -215,7 +274,7 @@ export const GEMINI_CONTEXT_WINDOWS = {
   'gemini-2.5-flash-lite': 1_000_000,
   'gemini-2.0-flash': 1_000_000,
   'gemini-2.0-flash-exp': 1_000_000,
-  'default': 1_000_000,
+  'default': 1_048_576,
 } as const;
 
 /**
@@ -239,6 +298,12 @@ export function getContextWindowSize(model?: string, engine?: string): number {
     if (normalized in GEMINI_CONTEXT_WINDOWS) {
       return GEMINI_CONTEXT_WINDOWS[normalized as keyof typeof GEMINI_CONTEXT_WINDOWS];
     }
+    if (normalized.includes('gemini-4') || normalized.includes('gemini_4') || normalized.includes('3.8-flash') || normalized.includes('3.7-flash')) {
+      return 1_048_576;
+    }
+    if (normalized.includes('3.1-pro') || normalized.includes('3_1_pro')) {
+      return GEMINI_CONTEXT_WINDOWS['gemini-3.1-pro-preview'];
+    }
 
     // 甯歌鍙樹綋锛?exp / -preview / 鐗堟湰鏃ユ湡鍚庣紑绛?-> 鍥為€€鍒板鏃忛粯璁?1M
     if (normalized.startsWith('gemini-')) {
@@ -257,6 +322,22 @@ export function getContextWindowSize(model?: string, engine?: string): number {
     // 灏濊瘯鐩存帴鍖归厤
     if (lowerModel in CODEX_CONTEXT_WINDOWS) {
       return CODEX_CONTEXT_WINDOWS[lowerModel as keyof typeof CODEX_CONTEXT_WINDOWS];
+    }
+
+    if (lowerModel.includes('6.2-astra') || lowerModel.includes('6_2_astra') || lowerModel.includes('gpt-6-astra') || lowerModel.includes('gpt_6_astra')) {
+      return CODEX_CONTEXT_WINDOWS['gpt-6.2-astra'];
+    }
+    if (lowerModel.includes('6.2-sol') || lowerModel.includes('6_2_sol') || lowerModel.includes('6.1-sol') || lowerModel.includes('6_1_sol') || lowerModel.includes('gpt-6-sol') || lowerModel.includes('gpt_6_sol')) {
+      return CODEX_CONTEXT_WINDOWS['gpt-6.2-sol'];
+    }
+    if (lowerModel.includes('6.1-terra') || lowerModel.includes('6_1_terra') || lowerModel.includes('gpt-6-terra') || lowerModel.includes('gpt_6_terra')) {
+      return CODEX_CONTEXT_WINDOWS['gpt-6.1-terra'];
+    }
+    if (lowerModel.includes('gpt-6-luna') || lowerModel.includes('gpt_6_luna') || lowerModel.includes('6.1-luna') || lowerModel.includes('6.2-luna')) {
+      return CODEX_CONTEXT_WINDOWS['gpt-6-luna'];
+    }
+    if (lowerModel.includes('gpt-6') || lowerModel.includes('gpt6') || lowerModel.includes('gpt_6')) {
+      return 1_050_000;
     }
 
     if (lowerModel.includes('gpt-5.6-sol') || lowerModel.includes('gpt_5_6_sol')) {
@@ -349,16 +430,34 @@ export function getContextWindowSize(model?: string, engine?: string): number {
     return CLAUDE_CONTEXT_WINDOWS[normalizedModel as keyof typeof CLAUDE_CONTEXT_WINDOWS];
   }
 
+  const canonical = tokenCounter.normalizeModel(model);
+  if (canonical in CLAUDE_CONTEXT_WINDOWS) {
+    return CLAUDE_CONTEXT_WINDOWS[canonical as keyof typeof CLAUDE_CONTEXT_WINDOWS];
+  }
+
   return CLAUDE_CONTEXT_WINDOWS['default'];
 }
 export const MODEL_ALIASES = {
-  'default': 'claude-sonnet-5',
-  'best': 'claude-opus-5',
-  'fable': 'claude-fable-5',
-  'mythos': 'claude-mythos-5',
-  'opus': 'claude-opus-5',
-  'opus1m': 'claude-opus-5',
-  'opusplan': 'claude-opus-5',
+  'default': 'claude-sonnet-5-5',
+  'best': 'claude-opus-5-5',
+  'fable': 'claude-fable-5-2',
+  'fable5.2': 'claude-fable-5-2',
+  'fable-5.2': 'claude-fable-5-2',
+  'fable5.1': 'claude-fable-5-1',
+  'fable-5.1': 'claude-fable-5-1',
+  'fable5': 'claude-fable-5',
+  'fable-5': 'claude-fable-5',
+  'mythos': 'claude-mythos-5-2',
+  'mythos5.2': 'claude-mythos-5-2',
+  'mythos-5.2': 'claude-mythos-5-2',
+  'mythos5': 'claude-mythos-5',
+  'opus': 'claude-opus-5-5',
+  'opus1m': 'claude-opus-5-5',
+  'opusplan': 'claude-opus-5-5',
+  'opus5.5': 'claude-opus-5-5',
+  'opus-5.5': 'claude-opus-5-5',
+  'opus5': 'claude-opus-5',
+  'opus-5': 'claude-opus-5',
   'opus4.8': 'claude-opus-4-8',
   'opus-4.8': 'claude-opus-4-8',
   'opus4.7': 'claude-opus-4-7',
@@ -369,15 +468,19 @@ export const MODEL_ALIASES = {
   'opus-4.5': 'claude-opus-4-5',
   'opus4.1': 'claude-opus-4-1',
   'opus-4.1': 'claude-opus-4-1',
-  'sonnet': 'claude-sonnet-5',
-  'sonnet1m': 'claude-sonnet-5[1m]',
+  'sonnet': 'claude-sonnet-5-5',
+  'sonnet1m': 'claude-sonnet-5-5[1m]',
+  'sonnet5.5': 'claude-sonnet-5-5',
+  'sonnet-5.5': 'claude-sonnet-5-5',
   'sonnet5': 'claude-sonnet-5',
   'sonnet-5': 'claude-sonnet-5',
   'sonnet4.6': 'claude-sonnet-4-6',
   'sonnet-4.6': 'claude-sonnet-4-6',
   'sonnet4.5': 'claude-sonnet-4-5',
   'sonnet-4.5': 'claude-sonnet-4-5',
-  'haiku': 'claude-haiku-4-5',
+  'haiku': 'claude-haiku-5-5',
+  'haiku5.5': 'claude-haiku-5-5',
+  'haiku-5.5': 'claude-haiku-5-5',
   'haiku4.5': 'claude-haiku-4-5',
   'haiku-4.5': 'claude-haiku-4-5',
 } as const;
@@ -525,7 +628,7 @@ export class TokenCounterService {
    * model identification and pricing across frontend and backend.
    */
   public normalizeModel(model?: string): string {
-    if (!model) return 'claude-sonnet-5';
+    if (!model) return 'claude-sonnet-5-5';
 
     // Normalize: lowercase + remove common prefixes/suffixes
     let normalized = model.toLowerCase();
@@ -540,13 +643,37 @@ export class TokenCounterService {
 
     // Priority-based matching (order matters! MUST match backend logic)
 
-    if (normalized.includes('fable')) {
+    if (normalized.includes('fable') && (normalized.includes('5.2') || normalized.includes('5-2') || normalized.includes('5_2'))) {
+      return 'claude-fable-5-2';
+    }
+    if (normalized.includes('mythos') && (normalized.includes('5.2') || normalized.includes('5-2') || normalized.includes('5_2'))) {
+      return 'claude-mythos-5-2';
+    }
+    if (normalized.includes('fable') && (normalized.includes('5.1') || normalized.includes('5-1') || normalized.includes('5_1'))) {
+      return 'claude-fable-5-1';
+    }
+    if (normalized.includes('fable-5') || normalized.includes('fable_5') || normalized.includes('fable5')) {
       return 'claude-fable-5';
     }
-    if (normalized.includes('mythos')) {
+    if (normalized.includes('mythos-5') || normalized.includes('mythos_5') || normalized.includes('mythos5')) {
       return 'claude-mythos-5';
     }
-    if (normalized.includes('opus-5') || normalized.includes('opus_5')) {
+    if (normalized.includes('fable')) {
+      return 'claude-fable-5-2';
+    }
+    if (normalized.includes('mythos')) {
+      return 'claude-mythos-5-2';
+    }
+    if (normalized.includes('opus') && (normalized.includes('5.5') || normalized.includes('5-5') || normalized.includes('5_5'))) {
+      return 'claude-opus-5-5';
+    }
+    if (normalized.includes('sonnet') && (normalized.includes('5.5') || normalized.includes('5-5') || normalized.includes('5_5'))) {
+      return 'claude-sonnet-5-5';
+    }
+    if (normalized.includes('haiku') && (normalized.includes('5.5') || normalized.includes('5-5') || normalized.includes('5_5'))) {
+      return 'claude-haiku-5-5';
+    }
+    if (normalized.includes('opus-5') || normalized.includes('opus_5') || normalized.includes('opus5')) {
       return 'claude-opus-5';
     }
     if (normalized.includes('opus') && (normalized.includes('4.8') || normalized.includes('4-8'))) {
@@ -586,21 +713,21 @@ export class TokenCounterService {
     }
 
     if (normalized === 'best' || normalized === 'opus' || normalized === 'opusplan') {
-      return 'claude-opus-5';
+      return 'claude-opus-5-5';
     }
     if (normalized === 'fable') {
-      return 'claude-fable-5';
+      return 'claude-fable-5-2';
     }
 
     // Generic family detection (fallback - MUST match backend)
     if (normalized.includes('haiku')) {
-      return 'claude-haiku-4-5'; // Default to latest
+      return 'claude-haiku-5-5'; // Default to latest
     }
     if (normalized.includes('opus')) {
-      return 'claude-opus-5'; // Default to latest
+      return 'claude-opus-5-5'; // Default to latest
     }
     if (normalized.includes('sonnet')) {
-      return 'claude-sonnet-5'; // Default to latest
+      return 'claude-sonnet-5-5'; // Default to latest
     }
 
     // Unknown model - return original

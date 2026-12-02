@@ -76,7 +76,7 @@ Any Code 是一个为 AI 驱动的代码开发工作流量身打造的专业桌�
 
 **Google Gemini 引擎** 🆕
 - Gemini CLI 完整集成
-- 支持 Gemini CLI 的 `auto` 自动路由，以及 Gemini 3.6 Flash、Gemini 3.5 Flash、Gemini 3.5 Flash-Lite 等模型
+- 支持 Gemini CLI 的 `auto` 自动路由，以及 Gemini 4（Hydrogen / Neon / Argon / Carbon）与 Gemini 3.8 Flash 等模型
 - 三种认证方式：
   - Google OAuth（推荐）
   - API Key
@@ -164,9 +164,12 @@ Any Code 是一个为 AI 驱动的代码开发工作流量身打造的专业桌�
 
 **精确计费**
 - 支持多模型定价计算
-  - Opus 4.1: $15/$75 (input/output)
-  - Sonnet 4.5: $3/$15
-  - Sonnet 3.5: $3/$15
+  - Claude Fable 5.2: $8/$40 (input/output)
+  - Claude Opus 5.5: $4/$20
+  - Claude Sonnet 5.5: $2/$10
+  - Claude Haiku 5.5: $0.10/$0.50 (<=100K)
+  - GPT-6.2 Astra / Sol: $8/$40, $2/$10
+  - Gemini 4 Carbon / Neon / Hydrogen: $4/$20, $3/$15, $1.50/$7.50
 - Cache 读写分离计费
 - 实时成本更新
 
@@ -684,13 +687,17 @@ npm run tauri:build-fast
 | 模型 ID | 名称 | 上下文窗口 |
 |---------|------|-----------|
 | `auto` | Gemini CLI 自动选择（推荐默认值） | 由 CLI 决定 |
+| `gemini-4-hydrogen` | Gemini 4 Hydrogen | 1,048,576 |
+| `gemini-4-neon` | Gemini 4 Neon | 1,048,576 |
+| `gemini-4-argon` | Gemini 4 Argon | 1,048,576 |
+| `gemini-4-carbon` | Gemini 4 Carbon | 1,048,576 |
+| `gemini-3.8-flash` | Gemini 3.8 Flash | 1,048,576 |
 | `gemini-3.6-flash` | Gemini 3.6 Flash | 1,048,576 |
 | `gemini-3.5-flash` | Gemini 3.5 Flash | 1,048,576 |
 | `gemini-3.5-flash-lite` | Gemini 3.5 Flash-Lite | 1,048,576 |
 | `gemini-3.1-pro-preview` | Gemini 3.1 Pro (Preview) | 2,000,000 |
 | `gemini-2.5-pro` | Gemini 2.5 Pro | 1,000,000 |
 | `gemini-2.5-flash` | Gemini 2.5 Flash | 1,000,000 |
-| `gemini-2.0-flash-exp` | Gemini 2.0 Flash (Experimental) | 1,000,000 |
 
 ### 翻译中间件配置
 

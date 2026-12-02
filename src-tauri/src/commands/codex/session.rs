@@ -63,7 +63,7 @@ pub struct CodexExecutionOptions {
     #[serde(default)]
     pub mode: CodexExecutionMode,
 
-    /// Model to use (e.g., "gpt-5.1-codex-max")
+    /// Model to use (e.g., "gpt-6.2-sol")
     pub model: Option<String>,
 
     /// Enable JSON output mode

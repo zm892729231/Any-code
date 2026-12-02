@@ -63,13 +63,19 @@ export function truncateText(text: string, maxLength: number): string {
 }
 
 /**
- * Gets the first line of text
+ * Gets the first non-empty trimmed line of text
  * @param text - Text to process
- * @returns First line of text
+ * @returns First non-empty line of text
  */
 export function getFirstLine(text: string): string {
-  const lines = text.split('\n');
-  return lines[0] || '';
+  const lines = text.split(/\r?\n/);
+  for (let i = 0; i < lines.length; i++) {
+    const trimmed = lines[i].trim();
+    if (trimmed.length > 0) {
+      return trimmed;
+    }
+  }
+  return '';
 }
 
 

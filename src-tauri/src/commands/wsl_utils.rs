@@ -1603,8 +1603,6 @@ pub struct ClaudeWslRuntime {
     pub enabled: bool,
     /// WSL 发行版名称（如 "Debian", "Ubuntu"）
     pub distro: Option<String>,
-    /// .claude 目录的 Windows UNC 路径
-    pub claude_dir_unc: Option<PathBuf>,
     /// WSL 内 Claude CLI 的路径（如 "/usr/local/bin/claude"）
     pub claude_path_in_wsl: Option<String>,
 }
@@ -1690,14 +1688,6 @@ impl ClaudeWslRuntime {
         let claude_path_in_wsl = check_wsl_claude(Some(distro_name));
         info!("[Claude WSL] Claude path in WSL: {:?}", claude_path_in_wsl);
 
-        // .claude 目录可能尚未创建（首次运行 Claude），这里不以 exists() 作为启用条件。
-        // 直接构建 UNC 路径，后续读写会话时可按需创建目录。
-        let wsl_home_for_claude = wsl_home.as_deref().unwrap_or("/root");
-        let claude_dir_unc = Some(build_wsl_unc_path(
-            &format!("{}/.claude", wsl_home_for_claude),
-            distro_name,
-        ));
-
         // 只要 Claude CLI 已安装就启用 WSL 模式（会话目录可延迟创建）
         let enabled = claude_path_in_wsl.is_some();
 
@@ -1709,7 +1699,6 @@ impl ClaudeWslRuntime {
         Self {
             enabled,
             distro,
-            claude_dir_unc,
             claude_path_in_wsl,
         }
     }
@@ -1732,12 +1721,6 @@ pub fn get_claude_wsl_runtime() -> &'static ClaudeWslRuntime {
         );
         config
     })
-}
-
-/// 获取 WSL 中 .claude 目录的 Windows 访问路径
-pub fn get_wsl_claude_dir() -> Option<PathBuf> {
-    let config = get_claude_wsl_runtime();
-    config.claude_dir_unc.clone()
 }
 
 // ============================================================================

@@ -68,21 +68,28 @@ const FloatingPromptInputInner = (
     const lowerModel = modelStr.toLowerCase();
     if (isClaudeModelType(lowerModel)) return lowerModel;
 
+    if (lowerModel.includes("mythos") && (lowerModel.includes("5.2") || lowerModel.includes("5-2") || lowerModel.includes("5_2"))) return "claude-mythos-5-2";
     if (lowerModel.includes("mythos-5") || lowerModel.includes("mythos_5")) return "claude-mythos-5";
+    if (lowerModel.includes("fable") && (lowerModel.includes("5.2") || lowerModel.includes("5-2") || lowerModel.includes("5_2"))) return "claude-fable-5-2";
+    if (lowerModel.includes("fable") && (lowerModel.includes("5.1") || lowerModel.includes("5-1") || lowerModel.includes("5_1"))) return "claude-fable-5-1";
     if (lowerModel.includes("fable-5") || lowerModel.includes("fable_5")) return "claude-fable-5";
+    if (lowerModel.includes("opus") && (lowerModel.includes("5.5") || lowerModel.includes("5-5") || lowerModel.includes("5_5"))) return "claude-opus-5-5";
     if (lowerModel.includes("opus-5") || lowerModel.includes("opus_5")) return "claude-opus-5";
     if (lowerModel.includes("opus") && (lowerModel.includes("4.8") || lowerModel.includes("4-8"))) return "claude-opus-4-8";
     if (lowerModel.includes("opus") && (lowerModel.includes("4.7") || lowerModel.includes("4-7"))) return "claude-opus-4-7";
     if (lowerModel.includes("opus") && (lowerModel.includes("4.6") || lowerModel.includes("4-6"))) return "claude-opus-4-6";
     if (lowerModel.includes("opus") && (lowerModel.includes("4.5") || lowerModel.includes("4-5"))) return "claude-opus-4-5";
+    if (lowerModel.includes("sonnet") && (lowerModel.includes("5.5") || lowerModel.includes("5-5") || lowerModel.includes("5_5"))) return "claude-sonnet-5-5";
     if (lowerModel.includes("sonnet-5") || lowerModel.includes("sonnet_5")) return "claude-sonnet-5";
     if (lowerModel.includes("sonnet") && (lowerModel.includes("4.6") || lowerModel.includes("4-6"))) return "claude-sonnet-4-6";
     if (lowerModel.includes("sonnet") && (lowerModel.includes("4.5") || lowerModel.includes("4-5"))) return "claude-sonnet-4-5";
+    if (lowerModel.includes("haiku") && (lowerModel.includes("5.5") || lowerModel.includes("5-5") || lowerModel.includes("5_5"))) return "claude-haiku-5-5";
     if (lowerModel.includes("haiku") && (lowerModel.includes("4.5") || lowerModel.includes("4-5"))) return "claude-haiku-4-5";
     if (lowerModel.includes("opus") && lowerModel.includes("1m")) return "opus1m";
     if (lowerModel.includes("opus")) return "opus";
     if (lowerModel.includes("sonnet") && lowerModel.includes("1m")) return "sonnet1m";
     if (lowerModel.includes("sonnet")) return "sonnet";
+    if (lowerModel.includes("haiku")) return "haiku";
 
     return null;
   };
@@ -134,13 +141,13 @@ const FloatingPromptInputInner = (
   }, []);
 
   // Initialize thinking mode from settings.json (source of truth)
-  // Claude 4.6: Read CLAUDE_CODE_THINKING_EFFORT from settings.json env
+  // Claude 5.5 / 5.2: Read CLAUDE_CODE_EFFORT_LEVEL (or legacy CLAUDE_CODE_THINKING_EFFORT) from settings.json env
   useEffect(() => {
     const initThinkingMode = async () => {
       try {
         const settings = await api.getClaudeSettings();
-        const effort = settings?.env?.CLAUDE_CODE_THINKING_EFFORT;
-        if (effort && ['low', 'medium', 'high', 'max'].includes(effort)) {
+        const effort = settings?.env?.CLAUDE_CODE_EFFORT_LEVEL || settings?.env?.CLAUDE_CODE_THINKING_EFFORT;
+        if (effort && ['low', 'medium', 'high', 'xhigh', 'max'].includes(effort)) {
           dispatch({ type: "SET_THINKING_MODE", payload: { mode: 'adaptive', effort: effort as ThinkingEffort } });
           localStorage.setItem('thinking_mode', 'adaptive');
           localStorage.setItem('thinking_effort', effort);
@@ -431,8 +438,8 @@ const FloatingPromptInputInner = (
     setPrompt: (text: string) => dispatch({ type: "SET_PROMPT", payload: text }),
   }));
 
-  // Toggle thinking mode - cycle through: off → high → max → low → medium → off
-  const EFFORT_CYCLE: (ThinkingEffort | 'off')[] = ['off', 'high', 'max', 'low', 'medium'];
+  // Toggle thinking mode - cycle through: off → high → xhigh → max → low → medium → off
+  const EFFORT_CYCLE: (ThinkingEffort | 'off')[] = ['off', 'high', 'xhigh', 'max', 'low', 'medium'];
 
   const handleToggleThinkingMode = useCallback(async () => {
     const currentMode = state.selectedThinkingMode;

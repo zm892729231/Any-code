@@ -18,17 +18,67 @@
   --ease-elastic: cubic-bezier(0.68, -0.6, 0.32, 1.6);
 }
 
-/* Custom utilities */
+/* Custom enter/exit utilities for Radix overlays & menus (Tailwind v4 compatible) */
 @utility animate-in {
   animation-name: enter;
-  animation-duration: 150ms;
+  animation-duration: 180ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
   animation-fill-mode: both;
 }
 
 @utility animate-out {
   animation-name: exit;
-  animation-duration: 150ms;
+  animation-duration: 130ms;
+  animation-timing-function: cubic-bezier(0.4, 0, 1, 1);
   animation-fill-mode: both;
+}
+
+@utility fade-in-0 {
+  --tw-enter-opacity: 0;
+}
+
+@utility fade-out-0 {
+  --tw-exit-opacity: 0;
+}
+
+@utility zoom-in-95 {
+  --tw-enter-scale: 0.95;
+}
+
+@utility zoom-out-95 {
+  --tw-exit-scale: 0.95;
+}
+
+@utility slide-in-from-top-2 {
+  --tw-enter-translate-y: -0.5rem;
+}
+
+@utility slide-in-from-bottom-2 {
+  --tw-enter-translate-y: 0.5rem;
+}
+
+@utility slide-in-from-left-2 {
+  --tw-enter-translate-x: -0.5rem;
+}
+
+@utility slide-in-from-right-2 {
+  --tw-enter-translate-x: 0.5rem;
+}
+
+@utility slide-out-to-top-2 {
+  --tw-exit-translate-y: -0.5rem;
+}
+
+@utility slide-out-to-bottom-2 {
+  --tw-exit-translate-y: 0.5rem;
+}
+
+@utility slide-out-to-left-2 {
+  --tw-exit-translate-x: -0.5rem;
+}
+
+@utility slide-out-to-right-2 {
+  --tw-exit-translate-x: 0.5rem;
 }
 
 /* Smooth color transitions */
@@ -148,4 +198,16 @@
 
 .image-move-to-input {
   animation: moveToInput 0.8s ease-in-out forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-in,
+  .animate-out,
+  .rotating-symbol,
+  .rotating-symbol::before,
+  .animate-scanlines,
+  .shutter-flash,
+  .image-move-to-input {
+    animation-duration: 1ms !important;
+  }
 }

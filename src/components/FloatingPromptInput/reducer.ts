@@ -34,7 +34,7 @@ export const initialState: InputState = {
   executionEngineConfig: {
     engine: "claude",
     codexMode: "read-only",
-    codexModel: "gpt-5.6-sol",
+    codexModel: "gpt-6.2-sol",
     geminiModel: "auto",
   },
   enableProjectContext: false,

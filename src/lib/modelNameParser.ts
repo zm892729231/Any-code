@@ -1,8 +1,8 @@
 /**
  * Model name parser and cache utility
  *
- * Parses Claude model IDs (e.g., "claude-sonnet-4-5-20250514") into
- * human-readable display names (e.g., "Claude Sonnet 4.5").
+ * Parses Claude model IDs (e.g., "claude-sonnet-5-5") into
+ * human-readable display names (e.g., "Claude Sonnet 5.5").
  *
  * Also supports caching model names for Codex and Gemini engines,
  * enabling dynamic model discovery across all providers.
@@ -284,13 +284,14 @@ export function cacheGeminiModelFromStream(modelId: string): void {
  * Format a Gemini model ID into a human-readable display name.
  *
  * @example
+ * formatGeminiModelName("gemini-4-hydrogen")         // "Gemini 4 Hydrogen"
+ * formatGeminiModelName("gemini-3.8-flash")          // "Gemini 3.8 Flash"
  * formatGeminiModelName("gemini-3-flash")            // "Gemini 3 Flash"
- * formatGeminiModelName("gemini-3-pro")              // "Gemini 3 Pro"
- * formatGeminiModelName("gemini-3-flash-thinking")   // "Gemini 3 Flash Thinking"
  * formatGeminiModelName("gemini-3-pro-preview")      // "Gemini 3 Pro Preview"
  */
 export function formatGeminiModelName(modelId: string): string {
   if (!modelId) return modelId;
+  if (modelId.toLowerCase() === 'auto') return 'Auto';
 
   return modelId
     .split('-')

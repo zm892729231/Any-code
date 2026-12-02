@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { motion } from 'framer-motion';
 import {
   FolderOpen,
   Settings,
@@ -9,7 +10,6 @@ import {
   Package,
   FileCode,
   ChevronLeft,
-  ChevronRight,
   HelpCircle,
   Sparkles
 } from 'lucide-react';
@@ -66,7 +66,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   // 会话页面时自动收起
   useEffect(() => {
-    if (currentView === 'claude-code-session' || currentView === 'claude-tab-manager') {
+    if (currentView === 'claude-tab-manager') {
       setIsExpanded(false);
     }
   }, [currentView]);
@@ -91,19 +91,38 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
     const buttonContent = (
       <Button
-        variant={isActive ? "secondary" : "ghost"}
+        variant="ghost"
         className={cn(
-          "rounded-xl mb-2 transition-all duration-200",
-          isExpanded ? "w-full justify-start px-3 h-10" : "w-10 h-10",
+          "group relative overflow-hidden rounded-xl transition-colors duration-150",
+          isExpanded ? "w-full justify-start px-2.5 h-10" : "w-10 h-10 justify-center p-0",
           isActive
-            ? "bg-primary/15 text-primary hover:bg-primary/20 shadow-sm"
-            : "text-muted-foreground hover:text-foreground hover:bg-muted/50"
+            ? "text-primary hover:text-primary hover:bg-transparent"
+            : "text-muted-foreground hover:text-foreground hover:bg-muted/60"
         )}
         onClick={() => onNavigate(item.view)}
       >
-        <item.icon className="w-5 h-5" strokeWidth={isActive ? 2.5 : 2} />
+        {isActive && (
+          <motion.span
+            layoutId="sidebar-active-pill"
+            aria-hidden="true"
+            transition={{ type: "spring", stiffness: 460, damping: 34, mass: 0.8 }}
+            className="absolute inset-0 rounded-xl bg-primary/14 border border-primary/15 shadow-xs pointer-events-none"
+          />
+        )}
+        {isActive && (
+          <motion.span
+            layoutId="sidebar-active-bar"
+            aria-hidden="true"
+            transition={{ type: "spring", stiffness: 500, damping: 36 }}
+            className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full bg-primary pointer-events-none"
+          />
+        )}
+        <item.icon
+          className="relative z-10 w-5 h-5 shrink-0 transition-transform duration-150 group-hover:scale-110 group-active:scale-95"
+          strokeWidth={isActive ? 2.4 : 2}
+        />
         {isExpanded && (
-          <span className="ml-3 text-sm font-medium">{item.label}</span>
+          <span className="relative z-10 ml-3 text-sm font-medium whitespace-nowrap truncate">{item.label}</span>
         )}
         {!isExpanded && <span className="sr-only">{item.label}</span>}
       </Button>
@@ -134,7 +153,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   return (
     <div
       className={cn(
-        "flex flex-col py-4 h-full transition-all duration-300 ease-[cubic-bezier(0.2,0,0,1)]",
+        "flex flex-col py-4 h-full transition-[width,padding] duration-300 ease-[cubic-bezier(0.2,0,0,1)]",
         "bg-[var(--glass-bg)] backdrop-blur-[var(--glass-blur)] border-r border-[var(--glass-border)]",
         isExpanded ? "w-[12.5rem]" : "w-16",
         isExpanded ? "px-3" : "items-center",
@@ -144,7 +163,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       {/* Logo 区域 (Removed) */}
       
       {/* 主导航区域 - overflow-y-auto + min-h-0 确保窗口过小时底部按钮仍可见 */}
-      <div className={cn("flex-1 flex flex-col w-full min-h-0 overflow-y-auto", isExpanded ? "space-y-1" : "items-center space-y-2")}>
+      <div className={cn("flex-1 flex flex-col w-full min-h-0 overflow-y-auto space-y-1.5", !isExpanded && "items-center")}>
         {mainNavItems.map((item) => (
           <NavButton key={item.view} item={item} />
         ))}
@@ -215,12 +234,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
         {/* 设置和展开/收起按钮 */}
         <div className={cn(
-          "flex items-center gap-1 pt-2 border-t border-[var(--glass-border)]",
-          isExpanded ? "justify-between px-2" : "flex-col"
+          "flex items-center gap-1.5 pt-2 border-t border-[var(--glass-border)]",
+          isExpanded ? "justify-between px-1" : "flex-col"
         )}>
-          {bottomNavItems.map((item) => (
-            <NavButton key={item.view} item={item} />
-          ))}
+          <div className={cn(isExpanded ? "flex-1 min-w-0" : "w-auto")}>
+            {bottomNavItems.map((item) => (
+              <NavButton key={item.view} item={item} />
+            ))}
+          </div>
 
           <TooltipProvider>
             <Tooltip>
@@ -229,14 +250,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   variant="ghost"
                   size="icon"
                   onClick={() => setIsExpanded(!isExpanded)}
-                  className="w-8 h-8 text-muted-foreground hover:text-foreground"
+                  className="w-8 h-8 shrink-0 text-muted-foreground hover:text-foreground"
                   aria-label={isExpanded ? t('sidebar.collapseSidebar') : t('sidebar.expandSidebar')}
                 >
-                  {isExpanded ? (
-                    <ChevronLeft className="w-4 h-4" />
-                  ) : (
-                    <ChevronRight className="w-4 h-4" />
-                  )}
+                  <ChevronLeft
+                    className={cn(
+                      "w-4 h-4 transition-transform duration-300 ease-[cubic-bezier(0.2,0,0,1)]",
+                      !isExpanded && "rotate-180"
+                    )}
+                  />
                 </Button>
               </TooltipTrigger>
               <TooltipContent side="right">

@@ -34,9 +34,9 @@ interface MutableBillingEvent extends BillingEvent {
   order: number;
 }
 
-const MODEL_FALLBACK = 'claude-sonnet-5';
-const CODEX_MODEL_FALLBACK = 'gpt-5.6-sol';
-const GEMINI_MODEL_FALLBACK = 'gemini-3.6-flash';
+const MODEL_FALLBACK = 'claude-sonnet-5-5';
+const CODEX_MODEL_FALLBACK = 'gpt-6.2-sol';
+const GEMINI_MODEL_FALLBACK = 'gemini-4-hydrogen';
 
 /**
  * 检测消息的引擎类型
@@ -58,21 +58,25 @@ function getEngineType(message: ClaudeStreamMessage): string {
 
 export function aggregateSessionCost(messages: ClaudeStreamMessage[]): SessionCostAggregation {
   const eventMap = new Map<string, MutableBillingEvent>();
-  const hasCodexTokenCount = messages.some((message) => {
-    return getEngineType(message) === 'codex'
-      && (message as any)?.codexMetadata?.codexItemType === 'token_count';
-  });
+  let codexFallbackMap: Map<string, MutableBillingEvent> | null = null;
+  let hasCodexTokenCount = false;
 
-  messages.forEach((message, index) => {
+  for (let index = 0; index < messages.length; index++) {
+    const message = messages[index];
     const engine = getEngineType(message);
 
     // Claude: 只处理 assistant 消息
     // Codex: 只处理 token_count/turn.completed 等 system usage 消息（增量 usage）
     // Gemini: 只处理 result 消息（usage 快照，按 turn 计费）
     const isClaudeBillable = engine === 'claude' && message.type === 'assistant';
-    const isCodexBillable = engine === 'codex' && message.type === 'system' && (message as any).usage;
-    const isGeminiBillable = engine === 'gemini' && message.type === 'result' && (message as any).usage;
+    const isCodexBillable = engine === 'codex' && message.type === 'system' && Boolean((message as any).usage);
+    const isGeminiBillable = engine === 'gemini' && message.type === 'result' && Boolean((message as any).usage);
 
+    if (!isClaudeBillable && !isCodexBillable && !isGeminiBillable) {
+      continue;
+    }
+
+    let isCodexFallback = false;
     // 对于 Codex 引擎，需要特殊处理以避免重复计算：
     // - thread_token_usage_updated (assistant 类型): 累计值，跳过（不应累加）
     // - turn.completed (system 类型，无 codexMetadata): 单次 turn 增量，允许（实时对话）
@@ -82,28 +86,29 @@ export function aggregateSessionCost(messages: ClaudeStreamMessage[]): SessionCo
 
       // 跳过 thread_token_usage_updated（累计值，不应累加到费用统计）
       if (codexItemType === 'thread_token_usage_updated') {
-        return;
+        continue;
       }
 
-      // 当存在 token_count 事件时，优先使用它作为 Codex 的唯一计费来源。
-      // 原因：
-      // 1. 实时流里 turn.completed 和 token_count 往往会同时出现；
-      // 2. 两者都代表同一轮的 usage，若同时累加会导致底部会话统计翻倍；
-      // 3. 历史会话通常只持久化 token_count，因此统一以 token_count 为准最稳定。
-      if (hasCodexTokenCount && codexItemType !== 'token_count') {
-        return;
+      if (codexItemType === 'token_count') {
+        hasCodexTokenCount = true;
+        // Once token_count exists, non-token_count Codex turns are ignored to avoid double counting.
+        if (codexFallbackMap) {
+          codexFallbackMap.clear();
+          codexFallbackMap = null;
+        }
+      } else {
+        if (hasCodexTokenCount) {
+          continue;
+        }
+        isCodexFallback = true;
       }
-    }
-
-    if (!isClaudeBillable && !isCodexBillable && !isGeminiBillable) {
-      return;
     }
 
     const tokens = tokenExtractor.extract(message);
     const totalTokenCount = calculateTotalTokens(tokens);
 
     if (totalTokenCount === 0) {
-      return;
+      continue;
     }
 
     const key = getBillingKey(message, index);
@@ -111,13 +116,17 @@ export function aggregateSessionCost(messages: ClaudeStreamMessage[]): SessionCo
     const model = getModelName(message, engine);
     const cost = calculateMessageCost(tokens, model, engine);
 
-    const existing = eventMap.get(key);
+    const targetMap = isCodexFallback
+      ? (codexFallbackMap ??= new Map<string, MutableBillingEvent>())
+      : eventMap;
+
+    const existing = targetMap.get(key);
     if (
       !existing ||
       totalTokenCount > existing.totalTokenCount ||
       (totalTokenCount === existing.totalTokenCount && (timestampMs ?? 0) >= (existing.timestampMs ?? 0))
     ) {
-      eventMap.set(key, {
+      targetMap.set(key, {
         key,
         tokens,
         model,
@@ -129,7 +138,21 @@ export function aggregateSessionCost(messages: ClaudeStreamMessage[]): SessionCo
         order: index,
       });
     }
-  });
+  }
+
+  if (!hasCodexTokenCount && codexFallbackMap) {
+    for (const [key, fallbackEvent] of codexFallbackMap) {
+      const existing = eventMap.get(key);
+      if (
+        !existing ||
+        fallbackEvent.totalTokenCount > existing.totalTokenCount ||
+        (fallbackEvent.totalTokenCount === existing.totalTokenCount &&
+          (fallbackEvent.timestampMs ?? 0) >= (existing.timestampMs ?? 0))
+      ) {
+        eventMap.set(key, fallbackEvent);
+      }
+    }
+  }
 
   const events = Array.from(eventMap.values()).sort((a, b) => {
     if (a.timestampMs !== undefined && b.timestampMs !== undefined && a.timestampMs !== b.timestampMs) {
@@ -156,21 +179,28 @@ export function aggregateSessionCost(messages: ClaudeStreamMessage[]): SessionCo
     cacheWriteTokens: 0,
   };
 
-  events.forEach(event => {
+  let firstEventTimestampMs: number | undefined;
+  let lastEventTimestampMs: number | undefined;
+
+  for (let i = 0; i < events.length; i++) {
+    const event = events[i];
     totals.totalCost += event.cost;
     totals.inputTokens += event.tokens.input_tokens;
     totals.outputTokens += event.tokens.output_tokens;
     totals.cacheReadTokens += event.tokens.cache_read_tokens;
     totals.cacheWriteTokens += event.tokens.cache_creation_tokens;
-    totals.totalTokens += calculateTotalTokens(event.tokens);
-  });
+    totals.totalTokens += event.totalTokenCount;
 
-  const timestampValues = events
-    .map(event => event.timestampMs)
-    .filter((value): value is number => typeof value === 'number' && !Number.isNaN(value));
-
-  const firstEventTimestampMs = timestampValues.length > 0 ? Math.min(...timestampValues) : undefined;
-  const lastEventTimestampMs = timestampValues.length > 0 ? Math.max(...timestampValues) : undefined;
+    const ts = event.timestampMs;
+    if (typeof ts === 'number' && !Number.isNaN(ts)) {
+      if (firstEventTimestampMs === undefined || ts < firstEventTimestampMs) {
+        firstEventTimestampMs = ts;
+      }
+      if (lastEventTimestampMs === undefined || ts > lastEventTimestampMs) {
+        lastEventTimestampMs = ts;
+      }
+    }
+  }
 
   return {
     totals,
@@ -214,6 +244,23 @@ function getBillingKey(message: ClaudeStreamMessage, index: number): string {
   return `index:${index}`;
 }
 
+const TIMESTAMP_CACHE_MAX = 4096;
+const timestampParseCache = new Map<string, number>();
+
+function parseTimestampCached(candidate: string): number {
+  const cached = timestampParseCache.get(candidate);
+  if (cached !== undefined) {
+    return cached;
+  }
+
+  const parsed = Date.parse(candidate);
+  if (timestampParseCache.size >= TIMESTAMP_CACHE_MAX) {
+    timestampParseCache.clear();
+  }
+  timestampParseCache.set(candidate, parsed);
+  return parsed;
+}
+
 function extractTimestamp(message: ClaudeStreamMessage): { timestamp?: string; timestampMs?: number } {
   const candidates = [
     (message as any).timestamp,
@@ -227,7 +274,7 @@ function extractTimestamp(message: ClaudeStreamMessage): { timestamp?: string; t
       continue;
     }
 
-    const parsed = Date.parse(candidate);
+    const parsed = parseTimestampCached(candidate);
     if (!Number.isNaN(parsed)) {
       return {
         timestamp: candidate,

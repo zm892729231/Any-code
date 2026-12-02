@@ -13,6 +13,12 @@ export const CLAUDE_MODEL_TYPES = [
   "sonnet1m",
   "opus1m",
   "opusplan",
+  "claude-fable-5-2",
+  "claude-mythos-5-2",
+  "claude-opus-5-5",
+  "claude-sonnet-5-5",
+  "claude-haiku-5-5",
+  "claude-fable-5-1",
   "claude-fable-5",
   "claude-mythos-5",
   "claude-opus-5",
@@ -35,14 +41,14 @@ export function isClaudeModelType(value: string): value is ModelType {
 
 /**
  * Thinking mode type definition
- * Claude 4.6 Adaptive Thinking with effort levels
+ * Claude 5.5 / 5.2 Adaptive Thinking with effort levels
  */
 export type ThinkingMode = "off" | "adaptive";
 
 /**
- * Thinking effort level (Claude 4.6 Adaptive Thinking)
+ * Thinking effort level (Claude 5.5 / 5.2 Adaptive Thinking)
  */
-export type ThinkingEffort = "low" | "medium" | "high" | "max";
+export type ThinkingEffort = "low" | "medium" | "high" | "xhigh" | "max";
 
 /**
  * Model configuration

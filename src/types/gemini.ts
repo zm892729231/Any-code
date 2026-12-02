@@ -172,28 +172,63 @@ export function isGeminiMessage(msg: unknown): msg is GeminiUnifiedMessage {
 }
 
 /**
- * Available Gemini models (Gemini 3.1 / 3 series)
- * Updated: February 2026
+ * Available Gemini models (Gemini 4 / 3.8 / 3 series)
+ * Updated: December 2026
  */
 export const GEMINI_MODELS: GeminiModelInfo[] = [
   {
     id: "auto",
     name: "Auto",
     description: "Let Gemini CLI select an available model for the task",
-    contextWindow: 1_000_000,
+    contextWindow: 1_048_576,
     isDefault: true,
+  },
+  {
+    id: "gemini-4-hydrogen",
+    name: "Gemini 4 Hydrogen",
+    description: "Fast everyday model for coding and agentic workflows (1M context)",
+    contextWindow: 1_048_576,
+    isDefault: false,
+  },
+  {
+    id: "gemini-4-neon",
+    name: "Gemini 4 Neon",
+    description: "Frontier-level intelligence with fast end-to-end task completion (1M context)",
+    contextWindow: 1_048_576,
+    isDefault: false,
+  },
+  {
+    id: "gemini-4-argon",
+    name: "Gemini 4 Argon",
+    description: "Efficient frontier reasoning model for coding and analysis (1M context)",
+    contextWindow: 1_048_576,
+    isDefault: false,
+  },
+  {
+    id: "gemini-4-carbon",
+    name: "Gemini 4 Carbon",
+    description: "Strongest Gemini 4 reasoning model for complex architecture and long-horizon tasks (1M context)",
+    contextWindow: 1_048_576,
+    isDefault: false,
+  },
+  {
+    id: "gemini-3.8-flash",
+    name: "Gemini 3.8 Flash",
+    description: "Upgraded Flash workhorse with configurable thinking levels (1M context)",
+    contextWindow: 1_048_576,
+    isDefault: false,
   },
   {
     id: "gemini-3.6-flash",
     name: "Gemini 3.6 Flash",
-    description: "Latest stable model for agentic and multimodal tasks",
+    description: "Previous stable model for agentic and multimodal tasks",
     contextWindow: 1_048_576,
     isDefault: false,
   },
   {
     id: "gemini-3.5-flash",
     name: "Gemini 3.5 Flash",
-    description: "Stable frontier model for long-running coding workflows",
+    description: "Stable model for long-running coding workflows",
     contextWindow: 1_048_576,
     isDefault: false,
   },
@@ -207,35 +242,35 @@ export const GEMINI_MODELS: GeminiModelInfo[] = [
   {
     id: "gemini-3.1-pro-preview",
     name: "Gemini 3.1 Pro (Preview)",
-    description: "Latest flagship model with 2M context (February 2026)",
+    description: "Legacy flagship model with 2M context",
     contextWindow: 2_000_000,
     isDefault: false,
   },
   {
     id: "gemini-3-flash",
     name: "Gemini 3 Flash",
-    description: "Fastest model for everyday coding",
+    description: "Legacy Flash model for everyday coding",
     contextWindow: 1_000_000,
-    isDefault: true,
+    isDefault: false,
   },
   {
     id: "gemini-3-pro",
     name: "Gemini 3 Pro",
-    description: "Strong reasoning and coding capabilities",
+    description: "Legacy Pro model for reasoning and coding",
     contextWindow: 1_000_000,
     isDefault: false,
   },
   {
     id: "gemini-3-pro-preview",
     name: "Gemini 3 Pro (Preview)",
-    description: "Experimental preview version",
+    description: "Legacy experimental preview version",
     contextWindow: 1_000_000,
     isDefault: false,
   },
   {
     id: "gemini-3-flash-thinking",
     name: "Gemini 3 Flash Thinking",
-    description: "Flash model with chain-of-thought reasoning",
+    description: "Legacy Flash model with chain-of-thought reasoning",
     contextWindow: 1_000_000,
     isDefault: false,
   },

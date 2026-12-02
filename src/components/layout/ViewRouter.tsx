@@ -1,34 +1,53 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, Suspense, lazy } from "react";
 import { Plus } from "lucide-react";
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import { useTranslation } from 'react-i18next';
-import { motion, AnimatePresence, Transition } from "framer-motion"; // ✨ Added for transitions
+import { motion, AnimatePresence } from "framer-motion"; // ✨ Added for transitions
 import { api, type Project } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { ProjectList } from "@/components/ProjectList";
 import { SessionList } from "@/components/SessionList";
 import { RunningClaudeSessions } from "@/components/RunningClaudeSessions";
-import { MarkdownEditor } from "@/components/MarkdownEditor";
-import { CodexMarkdownEditor } from "@/components/CodexMarkdownEditor";
-import { GeminiMarkdownEditor } from "@/components/GeminiMarkdownEditor";
-import { ClaudeFileEditor } from "@/components/ClaudeFileEditor";
-import { Settings } from "@/components/Settings";
-import { ClaudeCodeSession } from "@/components/ClaudeCodeSession";
-import { TabManager } from "@/components/TabManager";
-import { UsageDashboard } from "@/components/UsageDashboard";
-import { MCPManager } from "@/components/MCPManager";
 import { ClaudeBinaryDialog } from "@/components/dialogs/ClaudeBinaryDialog";
 import { Toast, ToastContainer } from "@/components/ui/toast";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { ProjectSettings } from '@/components/ProjectSettings';
-import { EnhancedHooksManager } from '@/components/EnhancedHooksManager';
-import { ClaudeExtensionsManager } from '@/components/ClaudeExtensionsManager';
 import { ProjectCardSkeleton, SessionListItemSkeleton } from '@/components/ui/skeleton';
 import { useNavigation } from '@/contexts/NavigationContext';
 import { useProject } from '@/contexts/ProjectContext';
 import { useTabs } from '@/hooks/useTabs';
 import { useGlobalKeyboardShortcuts } from '@/hooks/useGlobalKeyboardShortcuts';
 import { selectProjectPath } from '@/lib/sessionHelpers';
+
+// Lazy-load secondary and heavy editor/session/dashboard views so initial boot stays lean
+const MarkdownEditor = lazy(() =>
+  import("@/components/MarkdownEditor").then((m) => ({ default: m.MarkdownEditor }))
+);
+const CodexMarkdownEditor = lazy(() =>
+  import("@/components/CodexMarkdownEditor").then((m) => ({ default: m.CodexMarkdownEditor }))
+);
+const GeminiMarkdownEditor = lazy(() =>
+  import("@/components/GeminiMarkdownEditor").then((m) => ({ default: m.GeminiMarkdownEditor }))
+);
+const ClaudeFileEditor = lazy(() =>
+  import("@/components/ClaudeFileEditor").then((m) => ({ default: m.ClaudeFileEditor }))
+);
+const Settings = lazy(() =>
+  import("@/components/Settings").then((m) => ({ default: m.Settings }))
+);
+const TabManager = lazy(() =>
+  import("@/components/TabManager").then((m) => ({ default: m.TabManager }))
+);
+const UsageDashboard = lazy(() =>
+  import("@/components/UsageDashboard").then((m) => ({ default: m.UsageDashboard }))
+);
+const MCPManager = lazy(() =>
+  import("@/components/MCPManager").then((m) => ({ default: m.MCPManager }))
+);
+const ProjectSettings = lazy(() =>
+  import("@/components/ProjectSettings").then((m) => ({ default: m.ProjectSettings }))
+);
+const ClaudeExtensionsManager = lazy(() =>
+  import("@/components/ClaudeExtensionsManager").then((m) => ({ default: m.ClaudeExtensionsManager }))
+);
 
 type ClaudeCompletePayload = { tab_id?: string | null; payload: boolean } | boolean;
 
@@ -37,22 +56,31 @@ const isClaudeCompleteSuccess = (payload: ClaudeCompletePayload) => {
   return payload?.payload === true;
 };
 
-// ✨ View transition variants
+// ✨ View transition variants - crisp, responsive desktop motion
 const pageVariants = {
-  initial: { opacity: 0, y: 10 },
-  in: { opacity: 1, y: 0 },
-  out: { opacity: 0, y: -10 }
-};
-
-const pageTransition: Transition = {
-  type: "tween",
-  ease: "anticipate",
-  duration: 0.3
+  initial: { opacity: 0, y: 6, scale: 0.996 },
+  in: {
+    opacity: 1,
+    y: 0,
+    scale: 1,
+    transition: {
+      duration: 0.18,
+      ease: [0.22, 1, 0.36, 1] as const,
+    },
+  },
+  out: {
+    opacity: 0,
+    y: -4,
+    transition: {
+      duration: 0.09,
+      ease: [0.4, 0, 1, 1] as const,
+    },
+  },
 };
 
 export const ViewRouter: React.FC = () => {
   const { t } = useTranslation();
-  const { currentView, navigateTo, viewParams, setNavigationInterceptor, goBack } = useNavigation();
+  const { currentView, navigateTo, viewParams, goBack } = useNavigation();
   const {
     projects, selectedProject, sessions, loading, error,
     loadProjects, selectProject, registerProjectByPath, deleteProject, clearSelection, refreshSessions
@@ -61,8 +89,6 @@ export const ViewRouter: React.FC = () => {
 
   const [showClaudeBinaryDialog, setShowClaudeBinaryDialog] = useState(false);
   const [toast, setToast] = useState<{ message: string; type: "success" | "error" | "info" } | null>(null);
-  const [showNavigationConfirm, setShowNavigationConfirm] = useState(false);
-  const [pendingView, setPendingView] = useState<any | null>(null); // Store pending view for confirmation
 
   // Load projects on mount if in projects view
   const hasLoadedProjectsRef = useRef(false);
@@ -78,7 +104,7 @@ export const ViewRouter: React.FC = () => {
     onOpenSettings: () => {
       navigateTo('settings');
     },
-    enabled: currentView !== 'claude-code-session',
+    enabled: true,
   });
 
   // Listen for open-prompt-api-settings
@@ -265,14 +291,6 @@ export const ViewRouter: React.FC = () => {
   // Render Logic
   const renderContent = () => {
     switch (currentView) {
-      case "enhanced-hooks-manager":
-        return (
-          <EnhancedHooksManager
-            onBack={goBack}
-            projectPath={viewParams.projectPath}
-          />
-        );
-
       case "claude-extensions":
         return (
           <div className="flex-1 overflow-y-auto">
@@ -437,26 +455,6 @@ export const ViewRouter: React.FC = () => {
           />
         ) : null;
 
-      case "claude-code-session":
-        return (
-          <ClaudeCodeSession
-            session={viewParams.initialSession}
-            initialProjectPath={viewParams.initialProjectPath}
-            onStreamingChange={(isStreaming) => {
-              // Navigation protection
-              if (isStreaming) {
-                setNavigationInterceptor((nextView) => {
-                  setPendingView(nextView);
-                  setShowNavigationConfirm(true);
-                  return false;
-                });
-              } else {
-                setNavigationInterceptor(null);
-              }
-            }}
-          />
-        );
-
       case "claude-tab-manager":
         return (
           <TabManager
@@ -498,10 +496,17 @@ export const ViewRouter: React.FC = () => {
           animate="in"
           exit="out"
           variants={pageVariants}
-          transition={pageTransition}
           className="flex-1 flex flex-col h-full overflow-hidden"
         >
-          {renderContent()}
+          <Suspense
+            fallback={
+              <div className="flex-1 flex items-center justify-center p-6">
+                <div className="h-6 w-6 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+              </div>
+            }
+          >
+            {renderContent()}
+          </Suspense>
         </motion.div>
       </AnimatePresence>
 
@@ -514,34 +519,6 @@ export const ViewRouter: React.FC = () => {
         }}
         onError={(message) => setToast({ message, type: "error" })}
       />
-
-      <Dialog open={showNavigationConfirm} onOpenChange={setShowNavigationConfirm}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>确认离开</DialogTitle>
-            <DialogDescription>
-              Claude 正在处理您的请求。确定要离开当前会话吗？这将中断正在进行的对话。
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => {
-              setShowNavigationConfirm(false);
-              setPendingView(null);
-            }}>
-              取消
-            </Button>
-            <Button onClick={() => {
-              setNavigationInterceptor(null); // Clear interceptor to allow navigation
-              setShowNavigationConfirm(false);
-              if (pendingView) {
-                navigateTo(pendingView);
-              }
-            }}>
-              确定离开
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
 
       <ToastContainer>
         {toast && (

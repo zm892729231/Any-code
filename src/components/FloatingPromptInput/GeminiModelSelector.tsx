@@ -23,7 +23,7 @@ export interface GeminiModelConfig {
  * Default Gemini models used as fallback when no cached data is available.
  * Intentionally kept as the known baseline; dynamically discovered models
  * from stream init messages will merge/override these.
- * Updated: February 2026
+ * Updated: December 2026
  */
 const DEFAULT_GEMINI_MODELS: GeminiModelConfig[] = [
   {
@@ -34,9 +34,44 @@ const DEFAULT_GEMINI_MODELS: GeminiModelConfig[] = [
     isDefault: true,
   },
   {
+    id: 'gemini-4-hydrogen',
+    name: 'Gemini 4 Hydrogen',
+    description: '高速日常编码与代理工作流模型，1M 统一上下文',
+    icon: <Gauge className="h-4 w-4 text-sky-500" />,
+    isDefault: false,
+  },
+  {
+    id: 'gemini-4-neon',
+    name: 'Gemini 4 Neon',
+    description: '前沿智能与高速端到端完成能力，适合复杂工程，1M 统一上下文',
+    icon: <Sparkles className="h-4 w-4 text-indigo-500" />,
+    isDefault: false,
+  },
+  {
+    id: 'gemini-4-argon',
+    name: 'Gemini 4 Argon',
+    description: '高效前沿推理模型，适合长程编码与科学分析，1M 统一上下文',
+    icon: <Brain className="h-4 w-4 text-violet-500" />,
+    isDefault: false,
+  },
+  {
+    id: 'gemini-4-carbon',
+    name: 'Gemini 4 Carbon',
+    description: 'Gemini 4 旗舰级深度推理模型，适合复杂架构与高难度任务，1M 统一上下文',
+    icon: <Star className="h-4 w-4 text-amber-500" />,
+    isDefault: false,
+  },
+  {
+    id: 'gemini-3.8-flash',
+    name: 'Gemini 3.8 Flash',
+    description: '升级版 Flash 主力模型，支持可调思考深度，1M 上下文',
+    icon: <Gauge className="h-4 w-4 text-emerald-500" />,
+    isDefault: false,
+  },
+  {
     id: 'gemini-3.6-flash',
     name: 'Gemini 3.6 Flash',
-    description: '稳定版，适合代理式编码与多模态任务，1M 上下文',
+    description: '上一代稳定版，适合代理式编码与多模态任务，1M 上下文',
     icon: <Sparkles className="h-4 w-4 text-blue-500" />,
     isDefault: false,
   },
@@ -57,21 +92,21 @@ const DEFAULT_GEMINI_MODELS: GeminiModelConfig[] = [
   {
     id: 'gemini-3.1-pro-preview',
     name: 'Gemini 3.1 Pro (Preview)',
-    description: '最新旗舰模型，2M 上下文（2026年2月）',
+    description: '旧版旗舰模型，2M 上下文',
     icon: <Star className="h-4 w-4 text-amber-500" />,
     isDefault: false,
   },
   {
     id: 'gemini-3-flash',
     name: 'Gemini 3 Flash',
-    description: '最快模型，适合日常编码',
+    description: '旧版快速模型，适合日常编码',
     icon: <Gauge className="h-4 w-4 text-yellow-500" />,
-    isDefault: true,
+    isDefault: false,
   },
   {
     id: 'gemini-3-pro',
     name: 'Gemini 3 Pro',
-    description: '强推理和编码能力',
+    description: '旧版强推理与编码能力模型',
     icon: <Sparkles className="h-4 w-4 text-blue-500" />,
     isDefault: false,
   },
@@ -97,6 +132,18 @@ const DEFAULT_GEMINI_MODELS: GeminiModelConfig[] = [
  */
 function getGeminiModelIcon(modelId: string): React.ReactNode {
   const lower = modelId.toLowerCase();
+  if (lower.includes('carbon')) {
+    return <Star className="h-4 w-4 text-amber-500" />;
+  }
+  if (lower.includes('argon')) {
+    return <Brain className="h-4 w-4 text-violet-500" />;
+  }
+  if (lower.includes('neon')) {
+    return <Sparkles className="h-4 w-4 text-indigo-500" />;
+  }
+  if (lower.includes('hydrogen')) {
+    return <Gauge className="h-4 w-4 text-sky-500" />;
+  }
   if (lower.includes('thinking')) {
     return <Brain className="h-4 w-4 text-green-500" />;
   }
@@ -212,6 +259,7 @@ export const GeminiModelSelector: React.FC<GeminiModelSelectorProps> = ({
           <div className="px-3 py-2 text-xs text-muted-foreground border-b border-border/50 mb-1">
             Select Gemini Model
           </div>
+          <div className="max-h-[420px] overflow-y-auto">
           {models.map((model) => {
             const isSelected = selectedModel === model.id ||
               (!selectedModel && model.isDefault);
@@ -248,6 +296,7 @@ export const GeminiModelSelector: React.FC<GeminiModelSelectorProps> = ({
               </button>
             );
           })}
+          </div>
         </div>
       }
       open={open}

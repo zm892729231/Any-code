@@ -1,5 +1,6 @@
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
+import { motion } from "framer-motion";
 import {
   FolderOpen,
   FileText,
@@ -8,7 +9,9 @@ import {
   Trash2,
   Archive,
   LayoutGrid,
-  List
+  List,
+  Search,
+  X
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
@@ -119,14 +122,27 @@ export const ProjectList: React.FC<ProjectListProps> = ({
   const [isDeleting, setIsDeleting] = useState(false);
   const [activeTab, setActiveTab] = useState("active");
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
+  const [searchQuery, setSearchQuery] = useState("");
   const [codexSessions, setCodexSessions] = useState<CodexSession[]>([]);
   const [geminiSessionsMap, setGeminiSessionsMap] = useState<Map<string, GeminiSessionInfo[]>>(new Map());
   
+  const filteredProjects = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+    if (!query) return projects;
+    return projects.filter((project) => {
+      const name = getProjectName(project.path).toLowerCase();
+      return name.includes(query) || project.path.toLowerCase().includes(query);
+    });
+  }, [projects, searchQuery]);
+
   // Calculate pagination
-  const totalPages = Math.ceil(projects.length / ITEMS_PER_PAGE);
+  const totalPages = Math.ceil(filteredProjects.length / ITEMS_PER_PAGE);
   const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
   const endIndex = startIndex + ITEMS_PER_PAGE;
-  const currentProjects = projects.slice(startIndex, endIndex);
+  const currentProjects = useMemo(
+    () => filteredProjects.slice(startIndex, endIndex),
+    [filteredProjects, startIndex, endIndex]
+  );
   
   // Load Codex sessions for counting
   useEffect(() => {
@@ -234,36 +250,107 @@ export const ProjectList: React.FC<ProjectListProps> = ({
     };
   };
 
-  const ProjectGrid = () => {
+  const renderProjectGrid = () => {
     if (loading) {
       return <ProjectListSkeleton />;
     }
 
     return (
     <div className="space-y-4">
-      <div className="flex justify-end mb-2">
-        <div className="flex items-center bg-muted/50 rounded-lg p-1">
-          <Button
-            variant={viewMode === "grid" ? "secondary" : "ghost"}
-            size="icon-sm"
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-2">
+        <div className="relative flex-1 min-w-[200px] max-w-sm">
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => {
+              setSearchQuery(e.target.value);
+              setCurrentPage(1);
+            }}
+            placeholder={t('projectList.searchPlaceholder')}
+            aria-label={t('projectList.searchPlaceholder')}
+            className="h-8 w-full rounded-lg border border-border/70 bg-background/80 pl-8 pr-8 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/25 focus:border-primary/50 transition-all"
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => {
+                setSearchQuery("");
+                setCurrentPage(1);
+              }}
+              aria-label={t('projectList.clearSearch')}
+              className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          )}
+        </div>
+
+        <div className="flex items-center bg-muted/60 border border-border/50 rounded-lg p-0.5">
+          <button
+            type="button"
             onClick={() => setViewMode("grid")}
-            className="h-7 w-7"
+            className={cn(
+              "relative flex h-7 w-7 items-center justify-center rounded-md transition-colors",
+              viewMode === "grid" ? "text-foreground" : "text-muted-foreground hover:text-foreground"
+            )}
             title={t('projectList.gridView')}
+            aria-label={t('projectList.gridView')}
           >
-            <LayoutGrid className="h-4 w-4" />
-          </Button>
-          <Button
-            variant={viewMode === "list" ? "secondary" : "ghost"}
-            size="icon-sm"
+            {viewMode === "grid" && (
+              <motion.span
+                layoutId="project-view-toggle"
+                transition={{ type: "spring", stiffness: 520, damping: 36 }}
+                className="absolute inset-0 rounded-md bg-background shadow-xs"
+              />
+            )}
+            <LayoutGrid className="relative z-10 h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
             onClick={() => setViewMode("list")}
-            className="h-7 w-7"
+            className={cn(
+              "relative flex h-7 w-7 items-center justify-center rounded-md transition-colors",
+              viewMode === "list" ? "text-foreground" : "text-muted-foreground hover:text-foreground"
+            )}
             title={t('projectList.listView')}
+            aria-label={t('projectList.listView')}
           >
-            <List className="h-4 w-4" />
-          </Button>
+            {viewMode === "list" && (
+              <motion.span
+                layoutId="project-view-toggle"
+                transition={{ type: "spring", stiffness: 520, damping: 36 }}
+                className="absolute inset-0 rounded-md bg-background shadow-xs"
+              />
+            )}
+            <List className="relative z-10 h-3.5 w-3.5" />
+          </button>
         </div>
       </div>
 
+      {filteredProjects.length === 0 ? (
+        <motion.div
+          initial={{ opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.16 }}
+          className="rounded-xl border border-dashed border-border/80 bg-muted/15 py-12 px-4 text-center"
+        >
+          <p className="text-sm text-muted-foreground">{t('projectList.noMatchingProjects')}</p>
+          {searchQuery && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setSearchQuery("");
+                setCurrentPage(1);
+              }}
+              className="mt-3 h-8 text-xs rounded-lg"
+            >
+              {t('projectList.clearSearch')}
+            </Button>
+          )}
+        </motion.div>
+      ) : (
       <div
         className={cn(
           "grid gap-3",
@@ -274,14 +361,21 @@ export const ProjectList: React.FC<ProjectListProps> = ({
         role="list"
         aria-label={t('projectList.projectListLabel')}
       >
-        {currentProjects.map((project) => {
+        {currentProjects.map((project, index) => {
           const projectName = getProjectName(project.path);
           const sessionBreakdown = getSessionBreakdown(project);
           const sessionCount = sessionBreakdown.total;
 
           return (
-            <div
+            <motion.div
               key={project.id}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{
+                duration: 0.18,
+                delay: Math.min(index * 0.02, 0.14),
+                ease: [0.22, 1, 0.36, 1],
+              }}
               role="listitem"
               tabIndex={0}
               onClick={() => onProjectClick(project)}
@@ -292,9 +386,9 @@ export const ProjectList: React.FC<ProjectListProps> = ({
                 }
               }}
               className={cn(
-                "w-full text-left rounded-xl border transition-all duration-300 group cursor-pointer relative overflow-hidden",
+                "w-full text-left rounded-xl border transition-all duration-200 group cursor-pointer relative overflow-hidden active:scale-[0.99]",
                 "bg-card hover:bg-gradient-to-br hover:from-card hover:to-muted/30",
-                "border-border/40 hover:border-primary/30",
+                "border-border/40 hover:border-primary/35 hover:-translate-y-0.5",
                 "shadow-sm hover:shadow-lg hover:shadow-primary/5",
                 viewMode === "grid" ? "p-5" : "px-4 py-3 flex items-center gap-4"
               )}
@@ -440,11 +534,12 @@ export const ProjectList: React.FC<ProjectListProps> = ({
                   </div>
                 )}
               </div>
-            </div>
+            </motion.div>
           );
         })}
       </div>
-      
+      )}
+
       <Pagination
         currentPage={currentPage}
         totalPages={totalPages}
@@ -469,11 +564,25 @@ export const ProjectList: React.FC<ProjectListProps> = ({
         </TabsList>
         
         <TabsContent value="active" className="mt-6">
-          <ProjectGrid />
+          <motion.div
+            key="active-projects"
+            initial={{ opacity: 0, y: 4 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+          >
+            {renderProjectGrid()}
+          </motion.div>
         </TabsContent>
         
         <TabsContent value="deleted" className="mt-6">
-          <DeletedProjects onProjectRestored={onProjectsChanged} />
+          <motion.div
+            key="deleted-projects"
+            initial={{ opacity: 0, y: 4 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+          >
+            <DeletedProjects onProjectRestored={onProjectsChanged} />
+          </motion.div>
         </TabsContent>
       </Tabs>
 

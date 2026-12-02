@@ -1,3 +1,4 @@
+import { MotionConfig } from "framer-motion";
 import { NavigationProvider } from "@/contexts/NavigationContext";
 import { ProjectProvider } from "@/contexts/ProjectContext";
 import { TabProvider } from "@/hooks/useTabs";
@@ -12,19 +13,21 @@ import { ViewRouter } from "@/components/layout/ViewRouter";
  */
 function App() {
   return (
-    <UpdateProvider>
-      <OutputCacheProvider>
-        <NavigationProvider>
-          <ProjectProvider>
-            <TabProvider>
-              <AppLayout>
-                <ViewRouter />
-              </AppLayout>
-            </TabProvider>
-          </ProjectProvider>
-        </NavigationProvider>
-      </OutputCacheProvider>
-    </UpdateProvider>
+    <MotionConfig reducedMotion="user">
+      <UpdateProvider>
+        <OutputCacheProvider>
+          <NavigationProvider>
+            <ProjectProvider>
+              <TabProvider>
+                <AppLayout>
+                  <ViewRouter />
+                </AppLayout>
+              </TabProvider>
+            </ProjectProvider>
+          </NavigationProvider>
+        </OutputCacheProvider>
+      </UpdateProvider>
+    </MotionConfig>
   );
 }
 

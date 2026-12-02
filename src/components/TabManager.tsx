@@ -255,15 +255,19 @@ export const TabManager: React.FC<TabManagerProps> = ({
                     <TooltipTrigger asChild>
                       <motion.div
                         layout
-                        initial={{ opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        exit={{ opacity: 0 }}
-                        transition={{ duration: 0.15 }}
+                        initial={{ opacity: 0, scale: 0.96, y: -4 }}
+                        animate={{ opacity: 1, scale: 1, y: 0 }}
+                        exit={{ opacity: 0, scale: 0.94, y: -2 }}
+                        transition={{
+                          layout: { type: "spring", stiffness: 520, damping: 38 },
+                          duration: 0.16,
+                          ease: [0.22, 1, 0.36, 1],
+                        }}
                         className={cn(
                           "group relative flex items-center gap-2 px-3 py-1.5 rounded-lg min-w-[100px] max-w-[200px] flex-shrink-0 cursor-pointer",
-                          "transition-colors",
+                          "transition-colors duration-150",
                           tab.isActive
-                            ? "bg-muted border border-border text-foreground"
+                            ? "bg-muted border border-border text-foreground shadow-xs"
                             : "bg-transparent border border-transparent text-muted-foreground hover:text-foreground hover:bg-muted/50",
                           draggedTab === tab.id && "ring-2 ring-primary",
                           dragOverIndex === index && draggedTab !== tab.id && "border-primary"
@@ -280,6 +284,14 @@ export const TabManager: React.FC<TabManagerProps> = ({
                         onDragOver={(e) => handleTabDragOver(e, index)}
                         onDrop={(e) => handleTabDrop(e, index)}
                       >
+                        {tab.isActive && (
+                          <motion.span
+                            layoutId="tab-manager-active-bar"
+                            aria-hidden="true"
+                            transition={{ type: "spring", stiffness: 520, damping: 36 }}
+                            className="absolute bottom-0 left-2 right-2 h-[2px] rounded-full bg-primary pointer-events-none"
+                          />
+                        )}
                         {/* 引擎图标 + 状态指示 */}
                         <div className="flex-shrink-0 flex items-center gap-1">
                           {/* 引擎图标 */}

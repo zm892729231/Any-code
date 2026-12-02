@@ -167,7 +167,7 @@ const ClaudeCodeSessionInner: React.FC<ClaudeCodeSessionProps> = ({
     return {
       engine: 'claude',
       codexMode: 'read-only',
-      codexModel: 'gpt-5.6-sol',
+      codexModel: 'gpt-6.2-sol',
       geminiModel: 'auto',
     };
   });

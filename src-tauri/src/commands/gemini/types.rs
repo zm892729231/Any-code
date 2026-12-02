@@ -276,7 +276,7 @@ pub struct GeminiExecutionOptions {
     /// User prompt
     pub prompt: String,
 
-    /// 要使用的模型（例如 "auto" 或 "gemini-3.6-flash"）
+    /// 要使用的模型（例如 "auto" 或 "gemini-4-hydrogen"）
     pub model: Option<String>,
 
     /// Approval mode: "auto_edit" or "yolo"

@@ -32,22 +32,57 @@ export interface CodexModelConfig {
 const DEFAULT_CODEX_MODELS: CodexModelConfig[] = [
   {
     id: DEFAULT_CODEX_MODEL_ID,
-    name: "GPT-5.6 Sol",
-    description: "旗舰级复杂编程与专业任务，1.05M 上下文",
+    name: "GPT-6.2 Sol",
+    description: "日常编程与代理任务主力模型，兼顾速度与智能，1.05M 上下文",
     icon: <Star className="h-4 w-4 text-purple-500" />,
     isDefault: true,
   },
   {
+    id: "gpt-6.2-astra",
+    name: "GPT-6.2 Astra",
+    description: "旗舰级前沿推理模型，适合复杂架构与多文件工程，1.05M 上下文",
+    icon: <Star className="h-4 w-4 text-rose-500" />,
+    isDefault: false,
+  },
+  {
+    id: "gpt-6.1-terra",
+    name: "GPT-6.1 Terra",
+    description: "高效视觉推理与代理工作流模型，性价比出色，1.05M 上下文",
+    icon: <Rocket className="h-4 w-4 text-emerald-500" />,
+    isDefault: false,
+  },
+  {
+    id: "gpt-6-luna",
+    name: "GPT-6 Luna",
+    description: "超轻量高速模型，适合高频与成本敏感任务，1.05M 上下文",
+    icon: <Zap className="h-4 w-4 text-amber-500" />,
+    isDefault: false,
+  },
+  {
+    id: "gpt-6.1-sol",
+    name: "GPT-6.1 Sol",
+    description: "上一代 Sol 编程主力模型，1.05M 上下文",
+    icon: <Rocket className="h-4 w-4 text-indigo-500" />,
+    isDefault: false,
+  },
+  {
+    id: "gpt-5.6-sol",
+    name: "GPT-5.6 Sol",
+    description: "GPT-5.6 旗舰级复杂编程模型，1.05M 上下文",
+    icon: <Star className="h-4 w-4 text-violet-500" />,
+    isDefault: false,
+  },
+  {
     id: "gpt-5.6-terra",
     name: "GPT-5.6 Terra",
-    description: "在能力与成本之间平衡，1.05M 上下文",
+    description: "GPT-5.6 能力与成本均衡版本，1.05M 上下文",
     icon: <Rocket className="h-4 w-4 text-emerald-500" />,
     isDefault: false,
   },
   {
     id: "gpt-5.6-luna",
     name: "GPT-5.6 Luna",
-    description: "面向高吞吐、成本敏感任务，1.05M 上下文",
+    description: "GPT-5.6 面向高吞吐、成本敏感任务，1.05M 上下文",
     icon: <Zap className="h-4 w-4 text-amber-500" />,
     isDefault: false,
   },
@@ -115,6 +150,18 @@ const DEFAULT_CODEX_MODELS: CodexModelConfig[] = [
  */
 function getCodexModelIcon(modelId: string): React.ReactNode {
   const lower = modelId.toLowerCase();
+  if (lower.includes("astra")) {
+    return <Star className="h-4 w-4 text-rose-500" />;
+  }
+  if (lower.includes("6.2-sol") || lower.includes("6.1-sol") || lower.includes("6-sol")) {
+    return <Star className="h-4 w-4 text-purple-500" />;
+  }
+  if (lower.includes("terra")) {
+    return <Rocket className="h-4 w-4 text-emerald-500" />;
+  }
+  if (lower.includes("luna")) {
+    return <Zap className="h-4 w-4 text-amber-500" />;
+  }
   if (lower.includes("5.6-sol")) {
     return <Star className="h-4 w-4 text-purple-500" />;
   }
@@ -249,6 +296,7 @@ export const CodexModelSelector: React.FC<CodexModelSelectorProps> = ({
           <div className="px-3 py-2 text-xs text-muted-foreground border-b border-border/50 mb-1">
             Select Codex Model
           </div>
+          <div className="max-h-[420px] overflow-y-auto">
           {models.map((model) => {
             const isSelected = effectiveSelectedModel === model.id || (!selectedModel && model.isDefault);
             return (
@@ -284,6 +332,7 @@ export const CodexModelSelector: React.FC<CodexModelSelectorProps> = ({
               </button>
             );
           })}
+          </div>
         </div>
       }
       open={open}

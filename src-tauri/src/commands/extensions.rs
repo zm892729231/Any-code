@@ -456,70 +456,6 @@ pub async fn list_plugins(_project_path: Option<String>) -> Result<Vec<PluginInf
     Ok(plugins)
 }
 
-/// Scan plugins directory
-fn scan_plugins_directory(dir: &Path) -> Result<Vec<PluginInfo>, String> {
-    let mut plugins = Vec::new();
-
-    let entries =
-        fs::read_dir(dir).map_err(|e| format!("Failed to read plugins directory: {}", e))?;
-
-    for entry in entries.flatten() {
-        let path = entry.path();
-
-        if !path.is_dir() {
-            continue;
-        }
-
-        // Look for .claude-plugin/plugin.json
-        let plugin_json_path = path.join(".claude-plugin").join("plugin.json");
-
-        if plugin_json_path.exists() {
-            if let Ok(content) = fs::read_to_string(&plugin_json_path) {
-                if let Ok(manifest) = serde_json::from_str::<serde_json::Value>(&content) {
-                    let name = manifest
-                        .get("name")
-                        .and_then(|v| v.as_str())
-                        .unwrap_or("unknown")
-                        .to_string();
-
-                    let description = manifest
-                        .get("description")
-                        .and_then(|v| v.as_str())
-                        .map(|s| s.to_string());
-
-                    let version = manifest
-                        .get("version")
-                        .and_then(|v| v.as_str())
-                        .unwrap_or("0.0.0")
-                        .to_string();
-
-                    let author = manifest
-                        .get("author")
-                        .and_then(|v| v.get("name"))
-                        .and_then(|v| v.as_str())
-                        .map(|s| s.to_string());
-
-                    // Count components
-                    let components = count_plugin_components(&path);
-
-                    plugins.push(PluginInfo {
-                        name,
-                        description,
-                        version,
-                        author,
-                        marketplace: None,
-                        path: path.to_string_lossy().to_string(),
-                        enabled: true, // TODO: 从配置读取实际状态
-                        components,
-                    });
-                }
-            }
-        }
-    }
-
-    Ok(plugins)
-}
-
 /// Count plugin components and collect detailed list
 fn count_plugin_components(plugin_dir: &Path) -> PluginComponents {
     let mut components = PluginComponents {
@@ -1146,24 +1082,6 @@ fn scan_commands_directory(dir: &Path, scope: &str) -> Result<Vec<CustomSlashCom
     }
 
     Ok(commands)
-}
-
-/// Open commands directory in file explorer
-#[tauri::command]
-pub async fn open_commands_directory(project_path: Option<String>) -> Result<String, String> {
-    let commands_dir = if let Some(proj_path) = project_path {
-        Path::new(&proj_path).join(".claude").join("commands")
-    } else {
-        get_claude_dir()
-            .map_err(|e| e.to_string())?
-            .join("commands")
-    };
-
-    // Create directory if it doesn't exist
-    fs::create_dir_all(&commands_dir)
-        .map_err(|e| format!("Failed to create commands directory: {}", e))?;
-
-    Ok(commands_dir.to_string_lossy().to_string())
 }
 
 // ============================================================================
